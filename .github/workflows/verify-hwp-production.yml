@@ -94,7 +94,7 @@ jobs:
               && grep -Fq 'name="hwp-output-text-release" content="hwp-output-text-styles-v5"' "$RUNNER_TEMP/hwp-home.html" \
               && curl --fail --silent --show-error --location --max-time 20 "$domain/hwp-font-catalog.json?hwp_release=$GITHUB_SHA" -o "$RUNNER_TEMP/hwp-font-catalog.json" \
               && node -e 'const f=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")).fonts;if(f.length<1000||new Set(f.map(x=>x.family)).size!==f.length)process.exit(1);console.log("Live font families:",f.length)' "$RUNNER_TEMP/hwp-font-catalog.json" \
-              && grep -Fq 'metallic-colors-v1' "$RUNNER_TEMP/hwp-home.html" \
+              && grep -Fq 'metallic-colors-v1-polished-216-v2' "$RUNNER_TEMP/hwp-home.html" \
               && grep -Fq 'background-image:var(--hwp-metallic-header)' "$RUNNER_TEMP/hwp-access.css" \
               && grep -Fq 'hwp-registry-sermon-edits-v1' "$RUNNER_TEMP/hwp-home.html" \
               && grep -Fq 'Selected presentation font color' "$RUNNER_TEMP/hwp-home.html" \
