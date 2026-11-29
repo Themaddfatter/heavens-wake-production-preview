@@ -507,3 +507,23 @@ test("service themes support headers and linked presentations before and after f
  assert.equal(standalone.presentations.find(p=>p.key==="welcome").headerKey,null);
  assert.equal(standalone.presentations.find(p=>p.key==="welcome").zone,"after");
 });
+
+test("service theme copy and paste preserve independent layout and presentation colors",()=>{
+ const theme={headers:[{key:"praise-songs",name:"Praise Songs"},{key:"sermon",name:"Sermon"}],presentations:[{key:"r",presentationId:"p",zone:"before",headerKey:null}],boundaryStyles:{start:{bgColor:"#123456"}}};
+ const doc={presentations:[{id:"p",category:"song"}],playlists:[{id:"src",hwpScheduleId:"src",hwpScheduleTemplateId:"sunday-english",items:[{id:"row",presentationId:"p",hwpThemePresentationKey:"r",serviceZone:"before",bgColor:"#123456",fontColor:"#abcdef"}]}],settings:{appearance:{serviceStyles:{song:{bg:"#999999",font:"#000000"}}}}};
+ const copy=ctx.hwpCopyServiceTheme(doc,"sunday-english",theme),paste=ctx.hwpPasteServiceTheme(copy);
+ assert.equal(copy.presentations[0].bgColor,"#123456");
+ assert.equal(copy.presentations[0].fontColor,"#abcdef");
+ assert.equal(theme.presentations[0].bgColor,undefined);
+ assert.equal(paste.boundaryStyles.start.bgColor,"#123456");
+ paste.headers[0].name="changed";
+ assert.equal(copy.headers[0].name,"Praise Songs");
+ const dest={id:"dst",hwpScheduleId:"dst",items:[{id:"old",presentationId:"p",hwpThemePresentationKey:"r",serviceZone:"before",bgColor:"#000000",fontColor:"#ffffff"}]};
+ const applied=ctx.hwpApplyServiceThemeToPlaylist(dest,paste,doc.presentations),row=applied.items.find(r=>r.presentationId==="p");
+ assert.equal(row.bgColor,"#123456");
+ assert.equal(row.fontColor,"#abcdef");
+ assert.equal(ctx.hwpApplyServiceThemeToPlaylist(applied,paste,doc.presentations),applied);
+ assert.ok(html.includes('style:presentationColors(row)'));
+ assert.ok(html.includes('children:`Copy Theme`'));
+ assert.ok(html.includes('children:`Paste Theme`'));
+});
