@@ -22,3 +22,18 @@ test('selected presentation background and border are independent left pane sett
  assert.ok(selection.includes('background:var(--service-selected-bg,#3c3022)!important'));
  assert.ok(selection.includes('outline:2px solid var(--service-border,#e2a04a)!important'));
 });
+
+test('selected presentation font is independent of background, border, and unselected font',()=>{
+ const start=html.indexOf('function colorStyle(item,pres)'),end=html.indexOf('function itemFont(',start);
+ const style=new Function('e',html.slice(start,end)+';return colorStyle');
+ const row={bgColor:'#111111',fontColor:'#eeeeee'},p={category:'other'};
+ const appearance={serviceBorder:'#ff0000',serviceSelectedBackground:'#0000ff',serviceSelectedFont:'#00ff00'};
+ const a=style({doc:{settings:{appearance}}})(row,p);
+ const b=style({doc:{settings:{appearance:{...appearance,serviceSelectedFont:'#abcdef'}}}})(row,p);
+ assert.equal(a['--service-selected-font'],'#00ff00');
+ assert.equal(b['--service-selected-font'],'#abcdef');
+ for(const k of ['--service-bg','--service-border','--service-selected-bg','color'])assert.equal(a[k],b[k]);
+ assert.equal(b.color,'#eeeeee');
+ assert.ok(html.includes('children:"Selected presentation font color"'));
+ assert.ok(css.includes('color:var(--service-selected-font,#ffffff)!important'));
+});

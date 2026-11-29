@@ -1740,7 +1740,7 @@
   box-shadow:none!important;
 }
 .app .service-list .service-row.service-presentation.hwp-presentation-selected .service-copy strong {
-  color:color-mix(in srgb,var(--amber) 60%,var(--text))!important;
+  color:var(--service-selected-font,#ffffff)!important;
 }
 .app .hwp-presentation-live-slot {
   display:inline-flex;align-items:center;justify-content:center;
