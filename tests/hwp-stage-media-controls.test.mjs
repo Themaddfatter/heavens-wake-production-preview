@@ -590,7 +590,8 @@ test('Stage message accents and companion preview bounds match actual output sta
 test('Template mode is entered only explicitly and normal editor navigation clears stale template selection',()=>{
  const start=html.indexOf('case`session`:{const p=t.patch'),end=html.indexOf('case`select-objects`:',start);
  assert.ok(start>=0&&end>start);
- const reduce=new Function('e','t','switch(t.type){'+html.slice(start,end)+'default:return e}');
+ const helperStart=html.indexOf('function hwpEnterTemplate('),helperEnd=html.indexOf('function qt(',helperStart);
+ const reduce=new Function('e','t',html.slice(helperStart,helperEnd)+'switch(t.type){'+html.slice(start,end)+'default:return e}');
  const base={doc:{presentations:[{id:'real',slides:[{id:'slide'}]}]},session:{mode:'edit',activePresentationId:'real',selectedSlideIds:['slide'],selectedObjectIds:['template-layer'],editingTemplateId:'scripture',inspectorTab:'text',stageSlideContent:true}};
  assert.equal(reduce(base,{type:'session',patch:{zoom:0.5}}).session.editingTemplateId,'scripture');
  const open=reduce(base,{type:'session',patch:{mode:'edit',editingTemplateId:'song',selectedObjectIds:['lyrics']}});
