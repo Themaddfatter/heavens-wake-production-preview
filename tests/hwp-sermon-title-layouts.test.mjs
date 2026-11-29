@@ -75,3 +75,15 @@ test('bilingual title combines scripture and series in Spanish-first order and k
  assert.deepEqual(Array.from(migrated.canvasObjects,o=>o.binding),['hwpSermonMainScriptureBilingual','hwpSermonSpeaker']);
  assert.equal(migrated.canvasObjects[0].x,123);
 });
+
+test('editing the service sermon title persists as a sermon-specific override',()=>{
+ const themes=ctx.hwpEnsureSermonTitleThemes([]),doc={themes,settings:{screens:{}},playlists:[{hwpScheduleId:'service'}],presentations:[{id:'title',category:'sermon-title',hwpSermonTitleServiceId:'service',width:1920,height:1080,slides:[{id:'a',hwpSermonTitleData:{hwpSermonTitle:'Faith',hwpSermonTitleEn:'Faith'}},{id:'b',hwpSermonTitleData:{hwpSermonTitle:'Hope',hwpSermonTitleEn:'Hope'}}]}]};
+ const p=ctx.hwpRefreshSermonTitles(doc).presentations[0];
+ const next={...p,slides:p.slides.map(s=>s.id==='a'?{...s,objects:s.objects.map((o,i)=>i===0?{...o,text:'Edited Faith',x:200}:o)}:s)};
+ const edited=ctx.hwpCaptureSermonTitleEdits(p,next);
+ const regenerated=ctx.hwpRefreshSermonTitles({...doc,presentations:[{...p,hwpSermonTitleOverrides:edited.hwpSermonTitleOverrides}]}).presentations[0];
+ assert.equal(regenerated.slides[0].objects[0].text,'Edited Faith');
+ assert.equal(regenerated.slides[0].objects[0].x,200);
+ assert.equal(regenerated.slides[1].objects[0].text,'Hope');
+ assert.notEqual(themes[0].canvasObjects[0].text,'Edited Faith');
+});
