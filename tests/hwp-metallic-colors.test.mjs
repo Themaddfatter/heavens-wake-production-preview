@@ -21,3 +21,14 @@ test('216 color choices, every one unique and valid, with arbitrary custom HEX s
  assert.ok(html.includes('Apply custom color'));
  assert.ok(html.includes('input.dispatchEvent(new Event("change",{bubbles:true}))'));
 });
+
+test('right-click color menus open the expanded palette with a direct callback',()=>{
+ assert.ok(html.includes('function HwpContextColorChoice('));
+ assert.ok(html.includes('window.hwpOpenContextColorPalette(target,{value,title:label,onChoose:onChange})'));
+ assert.ok(html.includes('options.onChoose(color.toLowerCase())'));
+ assert.ok(html.includes('onChange:color=>styleSelected({bgColor:color},"push")'));
+ assert.ok(html.includes('onChange:color=>styleSelected({fontColor:color},"push")'));
+ assert.ok(html.includes('onChange:color=>style({bgColor:color})'));
+ assert.ok(html.includes('onContextMenu:event=>hwpOpenServiceRowContext(event,item.id)'));
+ assert.ok(html.includes('onContextMenu:event=>hwpOpenServiceRowContext(event,selectedHeader.id)'));
+});

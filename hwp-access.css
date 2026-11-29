@@ -1862,3 +1862,9 @@ html[data-hwp-appearance="light"] .hwp-expanded-color-picker{background:#fff;col
 .hwp-expanded-color-picker .hwp-palette-custom input[type="text"]{width:94px;box-sizing:border-box;font:inherit;padding:6px;background:transparent;color:inherit;border:1px solid #8889;border-radius:4px}
 .hwp-expanded-color-picker .hwp-palette-custom input[type="color"]{height:32px;width:43px;padding:2px;cursor:pointer}
 .hwp-expanded-color-picker .hwp-palette-status{font-size:11px;min-height:15px;margin-top:5px;color:inherit}
+
+/* Direct right-click palette actions use explicit callbacks so the selected
+   targets survive closing the menu. */
+.menu .hwp-context-color-choice{display:flex;align-items:center;gap:8px;width:100%;text-align:left}
+.menu .hwp-context-color-choice>span:first-child{flex:1}
+.hwp-context-color-swatch{display:inline-block;width:22px;height:17px;flex:none;border:1px solid #8888;border-radius:4px;background-image:var(--hwp-metallic-swatch)}
