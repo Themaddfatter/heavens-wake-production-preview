@@ -546,3 +546,13 @@ test("center multiview hides only headers outside the service boundaries",()=>{
  assert.equal(playlist.items.length,6);
  assert.ok(html.includes("hwpRenderMedleyGroups(!all?singleMedley:hwpCenterMultiviewRows(pl)"));
 });
+
+test('selecting an outside header or presentation switches to single view and returning inside restores auto',()=>{
+ const start=html.indexOf('function hwpServiceZone('),end=html.indexOf('function hwpPermanentServiceName(',start);
+ const view=new Function(html.slice(start,end)+';return hwpServiceSelectionView')();
+ const playlist={items:[{id:'before',header:'Before',serviceZone:'before'},{id:'after',presentationId:'x',serviceZone:'after'},{id:'inside',presentationId:'y',serviceZone:'inside'}]};
+ assert.equal(view(playlist,{hwpPresentationView:'all'},'before'),'single');
+ assert.equal(view(playlist,{hwpPresentationView:'all'},'after'),'single');
+ assert.equal(view(playlist,{hwpPresentationView:'single',serviceNavId:'after'},'inside'),'auto');
+ assert.equal(view(playlist,{hwpPresentationView:'single',serviceHeader:'before'},'__start'),'auto');
+});
