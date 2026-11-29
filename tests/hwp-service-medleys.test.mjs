@@ -455,12 +455,27 @@ test("theme editor uses identical header controls for both fixed boundaries and 
  assert.ok(section.includes('fixed?(0,M.jsx)("span"'));
  assert.ok(!section.includes('aria-label":"Add presentation "+label'));
 });
-test("theme picker reuses main presentation search and accumulates multiple selections",()=>{
+test("theme search opens the original slide preview and adds one presentation at a time",()=>{
  const browser=html.slice(html.indexOf("function HwpPresentationBrowser("),html.indexOf("var Yi="));
  const editor=html.slice(html.indexOf("function HwpServiceThemeSettings(){"),html.indexOf("function HwpPlaylistSettings(){"));
  assert.ok(browser.includes('placeholder:`Search names and slide text`'));
- assert.ok(browser.includes('ids.includes(p.id)?ids.filter(id=>id!==p.id):[...ids,p.id]'));
- assert.ok(browser.includes('onChoosePresentations(selected)'));
- assert.ok(editor.includes('onChoosePresentations:ids=>addPresentations(picker.zone,picker.headerKey,ids)'));
- assert.ok(editor.includes('for(const presentationId of presentationIds)'));
+ assert.ok(browser.includes('if(themePicker){setSelected([p.id]);setPreview(p.id);return}'));
+ assert.ok(browser.includes('onChoosePresentation(chosen.id)'));
+ assert.ok(browser.includes('themePicker?`Add to service theme`:`Add to service`'));
+ assert.ok(!browser.includes('Add selected presentations'));
+ assert.ok(editor.includes('onChoosePresentation:id=>addPresentation(picker.zone,picker.headerKey,id)'));
+ assert.ok(editor.includes('" Add presentation"'));
+});
+test("theme drag and drop moves headers with their entries and reassigns presentation zones",()=>{
+ const theme={headers:[{key:"praise-songs"},{key:"sermon"},{key:"offering"}],presentations:[{key:"a",presentationId:"a",zone:"before",headerKey:null},{key:"b",presentationId:"b",zone:"inside",headerKey:"sermon"},{key:"c",presentationId:"c",zone:"inside",headerKey:"sermon"}]};
+ const moved=ctx.hwpMoveServiceThemeItem(theme,{kind:"header",key:"offering"},{kind:"header",key:"praise-songs",after:false});
+ assert.deepEqual(Array.from(moved.headers,h=>h.key),["offering","praise-songs","sermon"]);
+ assert.equal(moved.presentations,theme.presentations);
+ const cross=ctx.hwpMoveServiceThemeItem(moved,{kind:"presentation",key:"a"},{kind:"presentation",key:"c",zone:"inside",headerKey:"sermon",after:false});
+ assert.deepEqual(Array.from(cross.presentations,p=>p.key),["b","a","c"]);
+ assert.equal(cross.presentations[1].headerKey,"sermon");
+ const after=ctx.hwpMoveServiceThemeItem(cross,{kind:"presentation",key:"b"},{kind:"section",zone:"after",headerKey:null});
+ assert.equal(after.presentations[2].zone,"after");
+ assert.equal(after.presentations[2].headerKey,null);
+ assert.equal(ctx.hwpMoveServiceThemeItem(theme,{kind:"header",key:"sermon"},{kind:"section",zone:"before"}),theme);
 });
