@@ -38,7 +38,7 @@ test('both template entry points expose the same title layouts and edit action',
  assert.ok(panel.includes('M.jsx(HwpSermonTitleTemplateSection'));
  assert.ok(settings.includes('M.jsx(HwpSermonTitleTemplateSection'));
  assert.ok(settings.includes('hwpOpenSermonTitleTemplate(n,theme,e,\"settings\")'));
- assert.ok(html.includes('name="hwp-release" content="hwp-template-return-overlays-v1"'));
+ assert.ok(html.includes('name="hwp-release" content="hwp-center-service-headers-v1"'));
  const notice=readFileSync('hwp-update-notice.js','utf8');
  assert.ok(notice.includes('loadedRelease!==publishedRelease'));
 });

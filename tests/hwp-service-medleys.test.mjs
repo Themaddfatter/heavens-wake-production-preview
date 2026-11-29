@@ -536,3 +536,13 @@ test("HWW song headers share theme colors and schedule deletions are preserved",
  assert.equal(ctx.hwpApplyServiceThemeToPlaylist(deleted,theme,[]).items.some(r=>r.themeHeaderKey==="praise-song-2"),false);
  assert.equal(ctx.hwpEnsureServiceHeaders(first).items.some(r=>r.permanentHeaderKey==="praise-songs"),false);
 });
+
+
+test("center multiview hides only headers outside the service boundaries",()=>{
+ const start=html.indexOf("function hwpServiceZone("),end=html.indexOf("function hwpPermanentServiceName(",start);
+ const rows=new Function(html.slice(start,end)+";return hwpCenterMultiviewRows")();
+ const playlist={items:[{id:"before-header",header:"Before",serviceZone:"before"},{id:"before-slide",presentationId:"a",serviceZone:"before"},{id:"inside-header",header:"Praise Song 1",serviceZone:"inside"},{id:"inside-slide",presentationId:"b",serviceZone:"inside"},{id:"after-header",header:"After",serviceZone:"after"},{id:"after-slide",presentationId:"c",serviceZone:"after"}]};
+ assert.deepEqual(rows(playlist).map(row=>row.id),["before-slide","__start","inside-header","inside-slide","__end","after-slide"]);
+ assert.equal(playlist.items.length,6);
+ assert.ok(html.includes("hwpRenderMedleyGroups(!all?singleMedley:hwpCenterMultiviewRows(pl)"));
+});
