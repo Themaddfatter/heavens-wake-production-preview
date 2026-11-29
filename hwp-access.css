@@ -1814,3 +1814,35 @@ html.hwp-ios-standalone:has(.hwp-access-shell) #hwp-native-top{background:#fff!i
 .hwp-service-theme-editor .hwp-theme-zone-section{min-height:72px;position:relative;border-radius:6px}
 .hwp-service-theme-editor .hwp-theme-zone-section:has(.hwp-theme-drop-after){background:color-mix(in srgb,var(--accent,#297ac1) 8%,transparent)}
 .hwp-service-theme-editor .hwp-theme-headers:empty{display:none}
+
+/* HWP metallic color finish — a translucent reflection over the actual
+   chosen color; no change to saved HEX values, foregrounds or slide output. */
+:root{
+ --hwp-metallic-header:linear-gradient(180deg,rgba(255,255,255,.31) 0%,rgba(255,255,255,.14) 16%,rgba(255,255,255,.035) 45%,rgba(0,0,0,.12) 51%,rgba(0,0,0,.18) 78%,rgba(255,255,255,.09) 100%);
+ --hwp-metallic-swatch:linear-gradient(155deg,rgba(255,255,255,.52) 0%,rgba(255,255,255,.22) 24%,rgba(255,255,255,.035) 46%,rgba(0,0,0,.18) 52%,rgba(0,0,0,.27) 80%,rgba(255,255,255,.15) 100%);
+}
+.app .service-list :is(.service-header,.service-boundary),
+.app[data-mode="show"] .slides :is(h3.all-service-header,h3.all-pres-bar),
+.hwp-service-theme-editor .hwp-theme-header-row .hwp-theme-swatch{
+ background-image:var(--hwp-metallic-header)!important;
+}
+.app .service-list :is(.service-header,.service-boundary):not(.drop-before):not(.drop-after):not(.drop-linked):not(.service-multi-selected):not(.service-selected),
+.app[data-mode="show"] .slides :is(h3.all-service-header,h3.all-pres-bar),
+.hwp-service-theme-editor .hwp-theme-swatch:not(.hwp-theme-drop-before):not(.hwp-theme-drop-after){
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.36),inset 0 -1px 0 rgba(0,0,0,.27);
+}
+/* Reflective color previews, including the native input swatch surface.
+   Never style the projected canvas or mutate the selected color. */
+.app input[type="color"]::-webkit-color-swatch{
+ background-image:var(--hwp-metallic-swatch)!important;
+ border:1px solid rgba(128,128,128,.65);border-radius:4px;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(0,0,0,.24);
+}
+.app input[type="color"]::-moz-color-swatch{
+ background-image:var(--hwp-metallic-swatch)!important;
+ border:1px solid rgba(128,128,128,.65);border-radius:4px;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(0,0,0,.24);
+}
+.app :is(.hwp-mixer-swatch,.hwp-linked-swatch,.hwp-label-category-dot){
+ background-image:var(--hwp-metallic-swatch)!important;
+}
