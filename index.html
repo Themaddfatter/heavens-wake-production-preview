@@ -1489,7 +1489,7 @@ function hwpContextMedleyTargets(playlist,ids,presentations){
 function hwpContextMedleyActions(playlist,ids,presentations,rootId){
  return ids.filter(id=>hwpServiceCanMedley(playlist,id,rootId,presentations)).map(childId=>({type:"create-service-medley",playlistId:playlist.id,childId,rootId}));
 }
-function hwpContextMedleyMenu({state,playlist,ids,dispatch,onClose}){
+function HwpContextMedleyMenu({state,playlist,ids,dispatch,onClose}){
  if(!playlist||!ids.length)return null;
  const h=M.jsx,all=playlist.items||[],selected=ids.map(id=>all.find(row=>row.id===id)).filter(Boolean),songs=selected.filter(row=>state.doc.presentations.find(p=>p.id===row.presentationId)?.category==="song");
  const songIds=songs.map(row=>row.id),targets=hwpContextMedleyTargets(playlist,songIds,state.doc.presentations),root=songs.find(row=>!row.medleyParentId&&songs.some(child=>hwpServiceCanMedley(playlist,child.id,row.id,state.doc.presentations)));

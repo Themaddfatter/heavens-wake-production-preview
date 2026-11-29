@@ -264,3 +264,24 @@ test("multi-select context actions preserve selected targets and batch undo",()=
  assert.ok(html.includes('hwpSlideBatchOptions')||html.includes('HwpSlideBatchOptions'));
  assert.ok(html.includes('hwpContextToggle(e.session.selectedSlideIds,i.id,hwpEditorOrderedSlides'));
 });
+
+test("right-click presentation and slide menus resolve and render the same medley component",()=>{
+ const start=html.indexOf("function hwpBatch("),end=html.indexOf("function qt(e,t){switch(t.type)",start);
+ const M={jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props}),Fragment:"fragment"};
+ const scope=createContext({M,xr:"item",br:"submenu",hwpServiceCanMedley:(p,a,b)=>a!==b,hwpIsMedleyMember:()=>true,hwpActiveService:playlists=>playlists[0],window:{confirm:()=>true}});
+ runInContext(html.slice(start,end),scope);
+ assert.equal(typeof scope.HwpContextMedleyMenu,"function");
+ assert.ok(html.includes("(0,M.jsx)(HwpContextMedleyMenu,{state:e,playlist:i"));
+ const playlist={id:"service",items:[{id:"a",presentationId:"p"},{id:"b",presentationId:"q"}]};
+ const state={doc:{playlists:[playlist],presentations:[{id:"p",name:"Song A",category:"song"},{id:"q",name:"Song B",category:"song"}]},session:{}};
+ let action,closed=false;
+ const props={state,playlist,ids:["a"],dispatch:x=>action=x,onClose:()=>closed=true};
+ const menu=scope.HwpContextMedleyMenu(props);
+ const submenu=menu.props.children.find(x=>x?.props?.label==="Add to medley");
+ submenu.props.children[0].props.onClick();
+ assert.equal(action.actions[0].childId,"a");
+ assert.equal(action.actions[0].rootId,"b");
+ assert.equal(closed,true);
+ const slide=scope.HwpSlideBatchOptions({...props,chosen:[{presentationId:"p",slide:{id:"s"}}]});
+ assert.ok(slide.props.children.some(x=>x?.type===scope.HwpContextMedleyMenu));
+});
