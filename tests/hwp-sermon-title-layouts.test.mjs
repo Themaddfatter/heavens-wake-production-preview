@@ -30,3 +30,15 @@ test('existing service title slides select the correct template independently',(
  assert.equal(slides[1].themeId,themes[1].id);assert.equal(slides[1].objects.length,8);
  assert.equal(slides[1].objects.find(o=>o.binding==='hwpSermonTitleEs').text,'Fe');
 });
+
+
+test('both template entry points expose the same title layouts and edit action',()=>{
+ const panel=html.slice(html.indexOf('function Li({onClose'),html.indexOf('function Ri({title:',html.indexOf('function Li({onClose')));
+ const settings=html.slice(html.indexOf('i===`Templates`&&'),html.indexOf(',i===`Transitions`&&',html.indexOf('i===`Templates`&&')));
+ assert.ok(panel.includes('M.jsx(HwpSermonTitleTemplateSection'));
+ assert.ok(settings.includes('M.jsx(HwpSermonTitleTemplateSection'));
+ assert.ok(settings.includes('hwpOpenSermonTitleTemplate(n,theme,e)'));
+ assert.ok(html.includes('name="hwp-release" content="hwp-sermon-title-layouts-v3"'));
+ const notice=readFileSync('hwp-update-notice.js','utf8');
+ assert.ok(notice.includes('loadedRelease!==publishedRelease'));
+});

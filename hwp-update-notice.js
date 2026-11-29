@@ -14,6 +14,7 @@
  // Use the loaded script URL as an immutable startup marker, even if the initial
  // network snapshot already belongs to a newer deployment than this open tab.
  const loadedScreenScript=document.querySelector('script[src*="hwp-screen-system.js"]')?.getAttribute('src')||'';
+ const loadedRelease=document.querySelector('meta[name="hwp-release"]')?.content||'';
  let loadedReleaseMismatch=false;
  function language(){try{return document.querySelector('.hwp-mobile-companion')?.lang==='es'||document.documentElement.lang==='es'||localStorage.getItem('sion-lang')==='es'}catch{return false}}
  function show(){
@@ -47,7 +48,8 @@
    if(file==='index.html'){
     if(!/<meta\b[^>]*\bname\s*=\s*["']hwp-release["']/i.test(body))throw Error('Not an HWP release');
     const publishedScreenScript=body.match(/<script\b[^>]*\bsrc=["']([^"']*hwp-screen-system\.js[^"']*)["']/i)?.[1]||'';
-    loadedReleaseMismatch=!!(loadedScreenScript&&publishedScreenScript&&loadedScreenScript!==publishedScreenScript);
+    const publishedRelease=body.match(/<meta\b[^>]*\bname\s*=\s*["']hwp-release["'][^>]*\bcontent\s*=\s*["']([^"']+)["']/i)?.[1]||'';
+    loadedReleaseMismatch=!!(loadedRelease&&publishedRelease&&loadedRelease!==publishedRelease)||!!(loadedScreenScript&&publishedScreenScript&&loadedScreenScript!==publishedScreenScript);
    }else if(/^\s*(?:<!doctype\s+html|<html\b)/i.test(body)||/text\/html/i.test(reply.headers.get('content-type')||'')){
     throw Error('Unexpected HTML response for HWP release asset');
    }
