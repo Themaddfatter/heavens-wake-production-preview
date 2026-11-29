@@ -104,7 +104,7 @@ test("unlink a medley member without deleting or renaming its song",()=>{
 test("center shows all service zones in order without medley indentation",()=>{
  assert.ok(html.includes("hwpServiceMedleyTitle(item,presentation,pl?.items)"));
  assert.ok(html.includes("item.medleyParentId&&" + String.fromCharCode(96) + "service-medley-child" + String.fromCharCode(96)));
- assert.ok(html.includes('filter(item=>hwpServiceZone(item)===' + String.fromCharCode(96) + 'after' + String.fromCharCode(96) + ')'));
+ assert.ok(html.includes('items.filter(item=>hwpServiceZone(item)==="after"&&!item.header)'));
  assert.ok(html.includes('"create-service-medley"'));
  assert.ok(html.includes('"remove-service-medley"'));
  assert.ok(css.includes(".service-presentation.service-medley-child"));
