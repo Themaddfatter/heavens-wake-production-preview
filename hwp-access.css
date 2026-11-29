@@ -1733,7 +1733,7 @@
    Center presentation headers retain shared colors. */
 .app .service-list .service-row.service-presentation.hwp-presentation-selected,
 .app .service-list .service-row.service-presentation.hwp-presentation-selected:hover {
-  background:color-mix(in srgb,var(--amber) 18%,var(--bg-2))!important;
+  background:var(--service-selected-bg,#3c3022)!important;
   /* An inset outline remains visible inside medleys. */
   outline:2px solid var(--service-border,#e2a04a)!important;
   outline-offset:-2px!important;
