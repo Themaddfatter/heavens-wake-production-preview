@@ -529,7 +529,7 @@ test("service theme copy and paste preserve independent layout and presentation 
 });
 
 test("HWW song headers share theme colors and schedule deletions are preserved",()=>{
- const theme=ctx.hwpDefaultSongTheme({songHeaderStyle:{bgColor:"#123456",fontColor:"#eeeeee"}});
+ const theme=runInContext('hwpDefaultSongTheme({songHeaderStyle:{bgColor:"#123456",fontColor:"#eeeeee"}})',ctx);
  const base={id:"slots",hwpScheduleId:"schedule",items:[]};
  const first=ctx.hwpApplyServiceThemeToPlaylist(base,theme,[]);
  assert.deepEqual(Array.from(first.items.filter(r=>r.header),r=>r.header),["Praise Song 1","Praise Song 2","Praise Song 3","Tithes and Offering","Sermon","Altar Call Songs"]);
