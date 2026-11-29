@@ -257,16 +257,14 @@ test("detaching root promotes next medley song without removing presentations",(
  assert.equal(ctx.hwpServiceMedleyTitle(get("song-b",p),presentations[1],p.items),"How Great Medley");
  assert.equal(p.items.filter(row=>row.presentationId).length,5);
 });
-test("medley glow has persisted appearance setting and applies to both views",()=>{
- assert.equal(ctx.hwpMedleyGlow(undefined),"#29ff70");
- assert.equal(ctx.hwpMedleyGlow("invalid"),"#29ff70");
- assert.equal(ctx.hwpMedleyGlowStyle("#b624ff")["--hwp-medley-glow"],"#b624ff");
- assert.equal(ctx.hwpMedleyGlowStyle("#b624ff")["--hwp-medley-glow-soft"],"#b624ff99");
- assert.equal(html.split("style:hwpMedleyGlowStyle(e.doc.settings.appearance.medleyGlow,e.doc.settings.appearance.medleyGlowIntensity)").length-1,2);
- assert.ok(html.includes("Medley glow color"));
- assert.ok(html.includes("medleyGlow:e.target.value"));
- assert.ok(css.includes("border:4px solid var(--hwp-medley-glow,#29ff70)"));
+test("medleys have no special border or glow and keep left indentation",()=>{
+ assert.doesNotMatch(html,/Medley glow color|Medley glow intensity|hwpMedleyGlowStyle/);
+ assert.doesNotMatch(css,/--hwp-medley-glow|--hwp-medley-shadow/);
+ assert.match(css,/\.service-list \.hwp-medley-frame,\.all-service-scroll \.hwp-medley-frame\{[^}]*border:0!important;box-shadow:none!important/);
+ assert.match(css,/\.service-list \.hwp-medley-frame \.service-row\.service-presentation\.service-medley-child\{[^}]*margin-left:22px!important;[^}]*width:calc\(100% - 22px\)!important/);
  assert.ok(css.includes(".all-service-presentation.service-medley-child > h3.all-pres-bar{margin-left:0!important;width:100%!important"));
+ assert.ok(html.includes("hwpMedleyDragDetach"));
+ assert.ok(css.includes(".hwp-medley-join-target"));
 });
 
 test("normal reorder before or after a medley never joins it",()=>{let p=fixture();const a=get("song-a",p),b=get("song-b",p),c=get("song-c",p);p=ctx.hwpServiceCreateMedley(p,b.id,a.id,presentations);p=ctx.hwpServiceMove(p,c.id,a.id,true);assert.equal(get("song-c",p).medleyParentId,null);assert.deepEqual(Array.from(p.items.filter(x=>x.presentationId?.startsWith("song-")),x=>x.presentationId),["song-a","song-b","song-c"]);p=ctx.hwpServiceMove(p,c.id,b.id,false);assert.deepEqual(Array.from(p.items.filter(x=>x.presentationId?.startsWith("song-")),x=>x.presentationId),["song-c","song-a","song-b"]);assert.equal(get("song-c",p).medleyParentId,null);assert.ok(html.includes("hwp-medley-join-target"));assert.ok(!html.includes("},t.id),medleyDrop(item)]"));});
@@ -425,7 +423,7 @@ test('presentation selection and on-output status are distinct and stable for re
  assert.match(source,/hwp-access\.css\?v=[^"\s]*selection-v2/);
 });
 
-test("medley intensity preserves border and allows no glow",()=>{assert.equal(ctx.hwpMedleyGlowStyle("#29ff70",0)["--hwp-medley-shadow"],"none");assert.equal(ctx.hwpMedleyGlowStyle("#29ff70",100)["--hwp-medley-glow-soft"],"#29ff7099");assert.equal(ctx.hwpMedleyGlowStyle("#29ff70",200)["--hwp-medley-glow"],"#29ff70");assert.ok(html.includes("hwp-pane-resize-left"));assert.ok(html.includes("hwp-pane-resize-right"));});
+test("pane resizers remain independent of removed medley appearance controls",()=>{assert.ok(html.includes("hwp-pane-resize-left"));assert.ok(html.includes("hwp-pane-resize-right"));});
 
 test("recurring theme presentations surround fixed boundaries and preserve service imports",()=>{
  const base={...fixture(),hwpScheduleId:"schedule"};
