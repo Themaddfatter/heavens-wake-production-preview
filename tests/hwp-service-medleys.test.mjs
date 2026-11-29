@@ -426,3 +426,23 @@ test('presentation selection and on-output status are distinct and stable for re
 });
 
 test("medley intensity preserves border and allows no glow",()=>{assert.equal(ctx.hwpMedleyGlowStyle("#29ff70",0)["--hwp-medley-shadow"],"none");assert.equal(ctx.hwpMedleyGlowStyle("#29ff70",100)["--hwp-medley-glow-soft"],"#29ff7099");assert.equal(ctx.hwpMedleyGlowStyle("#29ff70",200)["--hwp-medley-glow"],"#29ff70");assert.ok(html.includes("hwp-pane-resize-left"));assert.ok(html.includes("hwp-pane-resize-right"));});
+
+test("recurring theme presentations surround fixed boundaries and preserve service imports",()=>{
+ const base={...fixture(),hwpScheduleId:"schedule"};
+ const theme={headers:[{key:"praise-songs",name:"Praise Songs"},{key:"sermon",name:"Sermon"}],presentations:[
+  {key:"welcome",presentationId:"welcome",zone:"before"},
+  {key:"intro",presentationId:"intro",zone:"inside"},
+  {key:"offering",presentationId:"offering",zone:"inside",headerKey:"praise-songs"},
+  {key:"goodbye",presentationId:"goodbye",zone:"after"}
+ ]};
+ const library=[...presentations,...["welcome","intro","offering","goodbye"].map(id=>({id}))];
+ const updated=ctx.hwpApplyServiceThemeToPlaylist(base,theme,library);
+ assert.equal(ctx.hwpServiceZone(get("welcome",updated)),"before");
+ assert.equal(get("intro",updated).groupHeaderId,null);
+ assert.equal(get("offering",updated).groupHeaderId,byKey(updated,"praise-songs").id);
+ assert.equal(ctx.hwpServiceZone(get("goodbye",updated)),"after");
+ assert.equal(get("song-a",updated).id,get("song-a",base).id);
+ assert.equal(ctx.hwpApplyServiceThemeToPlaylist(updated,theme,library),updated);
+ assert.equal(ctx.hwpApplyServiceThemeToPlaylist(updated,{...theme,presentations:[]},library).items.some(row=>row.hwpThemePresentationKey),false);
+ assert.equal(get("welcome",ctx.hwpApplyServiceThemeToPlaylist(base,theme,library.filter(p=>p.id!=="welcome"))),undefined);
+});

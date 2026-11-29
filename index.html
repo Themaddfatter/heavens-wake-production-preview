@@ -1053,7 +1053,7 @@ function hwpRequiredLabels(labels){const list=Array.isArray(labels)?labels:[],ne
 function hwpRegisteredLabel(doc,requested,kind="normal",background=false){const labels=hwpRequiredLabels(doc.labels?.length?doc.labels:Ge),lookup=name=>labels.find(label=>String(label.name).trim().toLowerCase()===String(name||"").trim().toLowerCase());if(background)return lookup(kind==="video"?"Video Background":"Photo Background");if(kind==="image"||kind==="photo")return lookup("Photo");if(kind==="video")return lookup("Video");const category=kind==="song"?"songs":kind==="scripture"?"scripture":"standard",requestedLabel=lookup(requested);if(requestedLabel)return requestedLabel;const configured=lookup(doc.settings?.appearance?.slideDefaults?.[kind]),fallback=lookup(kind==="song"?"Verse 1":kind==="scripture"?"Scripture":"Title");return configured&&(configured.categoryId||hwpCategoryForLabel(configured.name))===category?configured:fallback}
 function hwpLabelFields(label){return {name:label.name,color:label.color,labelId:label.id}}
 function hwpRepairPresentationLabels(doc,pres){const labels=doc.labels||[],groups=pres.groups.map(group=>{let label=labels.find(l=>String(l.name).toLowerCase()===String(group.name).toLowerCase());if(!label){const slide=pres.slides.find(slide=>slide.groupId===group.id),mediaIds=[slide?.background?.mediaId,...(slide?.objects||[]).map(o=>o.fill?.mediaId)].filter(Boolean),media=doc.media.find(m=>mediaIds.includes(m.id)),isBackground=pres.id==="pres_background";let kind=pres.category==="song"?"song":pres.category==="scripture"?"scripture":media&&!(slide?.objects||[]).some(o=>o.kind==="text"&&String(o.text||"").trim())?(media.kind==="video"||media.kind==="motion"?"video":"image"):"normal";if(isBackground)kind=media?.kind==="video"||media?.kind==="motion"?"video":"image";label=hwpRegisteredLabel(doc,null,kind,isBackground)}return group.name===label.name&&group.color===label.color&&group.labelId===label.id?group:{...group,...hwpLabelFields(label)}});return groups.some((g,i)=>g!==pres.groups[i])?{...pres,groups}:pres}
-function Kt(e){let t=hwpCleanScriptureFolderReferences(hwpNormalizeMediaFolders(e.doc)),required=hwpRequiredLabels(t.labels?.length?t.labels:Ge);if(required!==t.labels)t={...t,labels:required};let n=e.session.libraryId;t.libraries.some(e=>e.id===n)||(n=t.libraries[0]?.id??``);let r=e.session.playlistId;r&&!t.playlists.some(e=>e.id===r)&&(r=t.playlists[0]?.id??null);let i=e.session.activePresentationId;i&&!t.presentations.some(e=>e.id===i)&&(i=t.presentations[0]?.id??null),e.session.mode===`reflow`&&(e={...e,session:{...e.session,mode:`show`}});let a=t.presentations.find(e=>e.id===i)??null,o=e.session.selectedSlideIds.filter(id=>t.presentations.some(p=>p.slides.some(slide=>slide.id===id))),s=a?.slides.find(e=>e.id===o[0]),c=e.session.editingTemplateId?t.themes.find(t=>t.id===e.session.editingTemplateId)??null:null,l=c?ye(c).objects:s?.objects,u=e.session.selectedObjectIds.filter(e=>l?.some(t=>t.id===e)),d=t.themes.map(e=>typeof e.category===`string`&&e.category.trim()?e:{...e,category:e.id===t.defaultScriptureThemeId||/scripture/i.test(e.name)?`scripture`:`song`}),f=d.some((e,n)=>e!==t.themes[n]),p=t.presentations,m=!1;let audienceW=t.settings?.screens?.audienceWidth||1920,audienceH=t.settings?.screens?.audienceHeight||1080;const configuredScriptureDoc=t,configuredScriptureLabels=t.labels||[];p=t.presentations.map(e=>{let t=e.id===`pres_background`?e:Ee(e,audienceW,audienceH);t=hwpRepairPresentationLabels(configuredScriptureDoc,t);if(t.category===`scripture`){const defaultLabel=hwpScriptureConfiguredLabel(configuredScriptureDoc);const groups=t.groups.map(group=>{const matching=configuredScriptureLabels.find(label=>label.id===group.labelId&&label.categoryId===`scripture`);const target=matching||(group.name===`Reading`?defaultLabel:null);return target&&(group.name!==target.name||group.color!==target.color||group.labelId!==target.id)?{...group,name:target.name,color:target.color,labelId:target.id}:group});if(groups.some((group,index)=>group!==t.groups[index])){t={...t,groups};m=!0}}let n=t.slides.map(e=>{if(e.scripture)return e;let t=Rt(e);return t?{...e,scripture:t}:e});n.some((t,n)=>t!==e.slides[n])&&(t={...t,slides:n});let r=new Set(t.groups.map(e=>e.id)),i=t.arrangements.map(e=>({...e,order:e.order.filter(e=>r.has(e))})),a=t.arrangementId;return i.some(e=>e.id===a)||(a=i[0]?.id??``),a!==t.arrangementId||i.some((e,n)=>e.order.length!==t.arrangements[n]?.order.length)?(m=!0,{...t,arrangements:i,arrangementId:a}):(t!==e&&(m=!0),t)}),p.some(e=>e.id===`pres_background`)||(p=[mt(),...p],m=!0);let h=t.presentations.find(t=>t.id===e.live.presentationId),g=e.live;e.live.presentationId&&!h&&e.live.lookupPresentation?.id!==e.live.presentationId?g={...g,presentationId:null,slideId:null,cueIndex:null}:g.slideId&&h&&!h.slides.some(e=>e.id===g.slideId)&&(g={...g,slideId:null}),g.mediaId&&!t.media.some(e=>e.id===g.mediaId)&&(g={...g,mediaId:null,mediaPlaying:!1}),g.audioId&&!t.media.some(e=>e.id===g.audioId)&&(g={...g,audioId:null,audioPlaying:!1}),g.messageId&&!t.messages.some(e=>e.id===g.messageId)&&(g={...g,messageId:null});let _=g.propIds.filter(e=>t.props.some(t=>t.id===e));return _.length!==g.propIds.length&&(g={...g,propIds:_}),{doc:{...m||f?{...t,presentations:p,themes:d}:t,settings:We(t.settings),playlists:t.playlists.map(p=>{const themes=t.settings?.serviceThemes||{},theme=themes[p.hwpScheduleTemplateId]||themes[hwpServiceThemeType(p)];return hwpApplyServiceThemeToPlaylist(p,theme)}),labels:hwpNormalizeLabels(t.labels?.length?t.labels:Ge,!t.labelCategoriesVersion),labelCategories:hwpNormalizeLabelCategories(t.labelCategories),labelCategoriesVersion:1,tags:t.tags?.length?t.tags:Ke,cameraViews:t.cameraViews??[],scenes:t.scenes?.length?t.scenes:[Ye()],stageLayouts:t.stageLayouts?.length?t.stageLayouts:Je(),activeStageLayoutId:t.activeStageLayoutId||`layout_standard`},live:g,session:{...e.session,libraryId:n,playlistId:r,activePresentationId:i,selectedSlideIds:o,selectedObjectIds:u,editingTemplateId:c?e.session.editingTemplateId:null}}}
+function Kt(e){let t=hwpCleanScriptureFolderReferences(hwpNormalizeMediaFolders(e.doc)),required=hwpRequiredLabels(t.labels?.length?t.labels:Ge);if(required!==t.labels)t={...t,labels:required};let n=e.session.libraryId;t.libraries.some(e=>e.id===n)||(n=t.libraries[0]?.id??``);let r=e.session.playlistId;r&&!t.playlists.some(e=>e.id===r)&&(r=t.playlists[0]?.id??null);let i=e.session.activePresentationId;i&&!t.presentations.some(e=>e.id===i)&&(i=t.presentations[0]?.id??null),e.session.mode===`reflow`&&(e={...e,session:{...e.session,mode:`show`}});let a=t.presentations.find(e=>e.id===i)??null,o=e.session.selectedSlideIds.filter(id=>t.presentations.some(p=>p.slides.some(slide=>slide.id===id))),s=a?.slides.find(e=>e.id===o[0]),c=e.session.editingTemplateId?t.themes.find(t=>t.id===e.session.editingTemplateId)??null:null,l=c?ye(c).objects:s?.objects,u=e.session.selectedObjectIds.filter(e=>l?.some(t=>t.id===e)),d=t.themes.map(e=>typeof e.category===`string`&&e.category.trim()?e:{...e,category:e.id===t.defaultScriptureThemeId||/scripture/i.test(e.name)?`scripture`:`song`}),f=d.some((e,n)=>e!==t.themes[n]),p=t.presentations,m=!1;let audienceW=t.settings?.screens?.audienceWidth||1920,audienceH=t.settings?.screens?.audienceHeight||1080;const configuredScriptureDoc=t,configuredScriptureLabels=t.labels||[];p=t.presentations.map(e=>{let t=e.id===`pres_background`?e:Ee(e,audienceW,audienceH);t=hwpRepairPresentationLabels(configuredScriptureDoc,t);if(t.category===`scripture`){const defaultLabel=hwpScriptureConfiguredLabel(configuredScriptureDoc);const groups=t.groups.map(group=>{const matching=configuredScriptureLabels.find(label=>label.id===group.labelId&&label.categoryId===`scripture`);const target=matching||(group.name===`Reading`?defaultLabel:null);return target&&(group.name!==target.name||group.color!==target.color||group.labelId!==target.id)?{...group,name:target.name,color:target.color,labelId:target.id}:group});if(groups.some((group,index)=>group!==t.groups[index])){t={...t,groups};m=!0}}let n=t.slides.map(e=>{if(e.scripture)return e;let t=Rt(e);return t?{...e,scripture:t}:e});n.some((t,n)=>t!==e.slides[n])&&(t={...t,slides:n});let r=new Set(t.groups.map(e=>e.id)),i=t.arrangements.map(e=>({...e,order:e.order.filter(e=>r.has(e))})),a=t.arrangementId;return i.some(e=>e.id===a)||(a=i[0]?.id??``),a!==t.arrangementId||i.some((e,n)=>e.order.length!==t.arrangements[n]?.order.length)?(m=!0,{...t,arrangements:i,arrangementId:a}):(t!==e&&(m=!0),t)}),p.some(e=>e.id===`pres_background`)||(p=[mt(),...p],m=!0);let h=t.presentations.find(t=>t.id===e.live.presentationId),g=e.live;e.live.presentationId&&!h&&e.live.lookupPresentation?.id!==e.live.presentationId?g={...g,presentationId:null,slideId:null,cueIndex:null}:g.slideId&&h&&!h.slides.some(e=>e.id===g.slideId)&&(g={...g,slideId:null}),g.mediaId&&!t.media.some(e=>e.id===g.mediaId)&&(g={...g,mediaId:null,mediaPlaying:!1}),g.audioId&&!t.media.some(e=>e.id===g.audioId)&&(g={...g,audioId:null,audioPlaying:!1}),g.messageId&&!t.messages.some(e=>e.id===g.messageId)&&(g={...g,messageId:null});let _=g.propIds.filter(e=>t.props.some(t=>t.id===e));return _.length!==g.propIds.length&&(g={...g,propIds:_}),{doc:{...m||f?{...t,presentations:p,themes:d}:t,settings:We(t.settings),playlists:t.playlists.map(p=>{const themes=t.settings?.serviceThemes||{},theme=themes[p.hwpScheduleTemplateId]||themes[hwpServiceThemeType(p)];return hwpApplyServiceThemeToPlaylist(p,theme,t.presentations)}),labels:hwpNormalizeLabels(t.labels?.length?t.labels:Ge,!t.labelCategoriesVersion),labelCategories:hwpNormalizeLabelCategories(t.labelCategories),labelCategoriesVersion:1,tags:t.tags?.length?t.tags:Ke,cameraViews:t.cameraViews??[],scenes:t.scenes?.length?t.scenes:[Ye()],stageLayouts:t.stageLayouts?.length?t.stageLayouts:Je(),activeStageLayoutId:t.activeStageLayoutId||`layout_standard`},live:g,session:{...e.session,libraryId:n,playlistId:r,activePresentationId:i,selectedSlideIds:o,selectedObjectIds:u,editingTemplateId:c?e.session.editingTemplateId:null}}}
 /* HWP service groups: explicit membership, persistent protected headers, and atomic group movement. */
 function hwpServiceZone(item){return item.serviceZone==="before"||item.serviceZone==="after"?item.serviceZone:"inside"}
 function hwpPermanentServiceName(item){
@@ -1229,12 +1229,13 @@ function hwpServiceThemeSeed(doc,key){
  for(const [key,name] of [["praise-songs","Praise Songs"],["sermon","Sermon"]]){
   if(!headers.some(item=>item.key===key))headers.push({key,name,bgColor:"#242424",fontColor:"#f3f1ec"});
  }
- return {headers,boundaryStyles:{
+ const recurring=(playlist?.items||[]).filter(row=>row.hwpThemePresentationKey&&!row.header).map(row=>({key:row.hwpThemePresentationKey,presentationId:row.presentationId,zone:hwpServiceZone(row),headerKey:source.find(item=>item.id===row.groupHeaderId)?.permanentHeaderKey||source.find(item=>item.id===row.groupHeaderId)?.themeHeaderKey||null}));
+ return {headers,presentations:recurring,boundaryStyles:{
   start:{bgColor:playlist?.boundaryStyles?.start?.bgColor||"#242424",fontColor:playlist?.boundaryStyles?.start?.fontColor||"#f3f1ec"},
   end:{bgColor:playlist?.boundaryStyles?.end?.bgColor||"#242424",fontColor:playlist?.boundaryStyles?.end?.fontColor||"#f3f1ec"}
  }};
 }
-function hwpApplyServiceThemeToPlaylist(playlist,theme){
+function hwpApplyServiceThemeToPlaylist(playlist,theme,presentations){
  if(!playlist?.hwpScheduleId||!Array.isArray(theme?.headers)||!theme.headers.length)return playlist;
  const source=playlist.items||[],existing=source.filter(item=>!!item.header),used=new Set();
  const configured=theme.headers.map((entry,index)=>{
@@ -1244,11 +1245,32 @@ function hwpApplyServiceThemeToPlaylist(playlist,theme){
   used.add(id);
   return {...(original||{}),id,presentationId:"",header:permanent?(key==="praise-songs"?"Praise Songs":"Sermon"):String(entry.name||"Header").trim().slice(0,90),serviceZone:"inside",themeHeaderKey:key,...(permanent?{permanentHeaderKey:key}:{}),bgColor:entry.bgColor||"#242424",fontColor:entry.fontColor||"#f3f1ec"};
  });
- const extra=existing.filter(item=>!used.has(item.id)&&(!item.themeHeaderKey||source.some(row=>row.groupHeaderId===item.id)));
- const before=source.filter(row=>!row.header&&hwpServiceZone(row)==="before");
- const inside=source.filter(row=>!row.header&&hwpServiceZone(row)==="inside");
- const after=source.filter(row=>!row.header&&hwpServiceZone(row)==="after");
- const items=hwpServiceOrganize([...before,...configured,...extra,...inside,...after]);
+ const manual=source.filter(row=>!row.header&&!row.hwpThemePresentationKey);
+ const extra=existing.filter(item=>!used.has(item.id)&&(!item.themeHeaderKey||manual.some(row=>row.groupHeaderId===item.id)));
+ const allHeaders=[...configured,...extra];
+ const available=Array.isArray(presentations)?new Set(presentations.filter(p=>p.id!=="pres_background").map(p=>p.id)):null;
+ const recurring=[],seen=new Set();
+ for(const entry of Array.isArray(theme.presentations)?theme.presentations:[]){
+  const key=String(entry?.key||""),presentationId=String(entry?.presentationId||"");
+  if(!key||!presentationId||seen.has(key)||(available&&!available.has(presentationId)))continue;
+  seen.add(key);
+  const zone=hwpServiceZone({serviceZone:entry.zone});
+  const owner=zone==="inside"?configured.find(row=>row.themeHeaderKey===entry.headerKey):null;
+  const groupHeaderId=owner?.id||null;
+  // Reuse an equivalent service occurrence without taking ownership of imported or manual items.
+  if(manual.some(row=>row.presentationId===presentationId&&hwpServiceZone(row)===zone&&(row.groupHeaderId||null)===groupHeaderId))continue;
+  const old=source.find(row=>row.hwpThemePresentationKey===key&&row.presentationId===presentationId);
+  recurring.push({...old,id:old?.id||"hwp_theme_pres_"+playlist.id+"_"+encodeURIComponent(key),presentationId,hwpThemePresentationKey:key,serviceZone:zone,groupHeaderId,medleyParentId:null});
+ }
+ const rows=[...recurring,...manual],headerIds=new Set(allHeaders.map(row=>row.id));
+ const byZone=zone=>rows.filter(row=>hwpServiceZone(row)===zone);
+ const inside=byZone("inside");
+ const items=hwpServiceOrganize([
+  ...byZone("before"),
+  ...inside.filter(row=>!headerIds.has(row.groupHeaderId)).map(row=>({...row,groupHeaderId:null})),
+  ...allHeaders.flatMap(header=>[header,...inside.filter(row=>row.groupHeaderId===header.id)]),
+  ...byZone("after")
+ ]);
  const boundaryStyles={...playlist.boundaryStyles};
  for(const marker of ["start","end"]){
   if(theme.boundaryStyles?.[marker])boundaryStyles[marker]={...boundaryStyles[marker],...theme.boundaryStyles[marker]};
@@ -3727,6 +3749,38 @@ function HwpServiceThemeSettings(){
  const [type,setType]=(0,l.useState)("sunday-english");
  const [draft,setDraft]=(0,l.useState)(()=>state.doc.settings?.serviceThemes?.["sunday-english"]||hwpServiceThemeSeed(state.doc,"sunday-english"));
  const headers=draft?.headers||[];
+ const library=state.doc.presentations.filter(hwpIsLibraryPresentation).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+ const entries=draft?.presentations||[];
+ function addPresentation(zone,headerKey,presentationId){
+  if(!presentationId)return;
+  setDraft(current=>{const rows=current.presentations||[];if(rows.some(row=>row.zone===zone&&(row.headerKey||null)===headerKey&&row.presentationId===presentationId))return current;return {...current,presentations:[...rows,{key:w(),presentationId,zone,headerKey}]}});
+ }
+ function removePresentation(key){setDraft(current=>({...current,presentations:(current.presentations||[]).filter(row=>row.key!==key)}))}
+ function movePresentation(key,other){setDraft(current=>{const rows=(current.presentations||[]).slice(),a=rows.findIndex(row=>row.key===key),b=rows.findIndex(row=>row.key===other);if(a<0||b<0)return current;[rows[a],rows[b]]=[rows[b],rows[a]];return {...current,presentations:rows}})}
+ function presentationSection(zone,headerKey,label){
+  const rows=entries.filter(row=>row.zone===zone&&(row.headerKey||null)===headerKey);
+  return (0,M.jsxs)("div",{className:"stack",style:{padding:"8px 0 12px 12px",borderLeft:"2px solid var(--border, #8885)",gap:"7px"},children:[
+   (0,M.jsx)("small",{className:"hint",children:label}),
+   ...rows.map((row,index)=>(0,M.jsxs)("div",{style:{display:"flex",alignItems:"center",gap:"8px",flexWrap:"wrap"},children:[
+    (0,M.jsx)("span",{style:{flex:"1",minWidth:"120px"},children:library.find(p=>p.id===row.presentationId)?.name||"Unavailable presentation"}),
+    (0,M.jsx)("button",{type:"button",className:"btn",title:"Move presentation up",disabled:index===0,onClick:()=>movePresentation(row.key,rows[index-1]?.key),children:"↑"}),
+    (0,M.jsx)("button",{type:"button",className:"btn",title:"Move presentation down",disabled:index===rows.length-1,onClick:()=>movePresentation(row.key,rows[index+1]?.key),children:"↓"}),
+    (0,M.jsx)("button",{type:"button",className:"btn",title:"Remove presentation from theme",onClick:()=>removePresentation(row.key),children:"×"})
+   ]},row.key)),
+   (0,M.jsxs)("select",{value:"","aria-label":"Add presentation "+label,onChange:event=>addPresentation(zone,headerKey,event.target.value),children:[
+    (0,M.jsx)("option",{value:"",children:"+ Add presentation from library"}),
+    ...library.filter(p=>!rows.some(row=>row.presentationId===p.id)).map(p=>(0,M.jsx)("option",{value:p.id,children:p.name},p.id))
+   ]})
+  ]});
+ }
+ function boundary(marker){
+  const name=marker==="start"?"Service Start":"Service End";
+  return (0,M.jsxs)("div",{className:"hwp-theme-boundary-row",style:{borderRadius:"6px",padding:"10px",background:draft.boundaryStyles?.[marker]?.bgColor||"#242424",color:draft.boundaryStyles?.[marker]?.fontColor||"#f3f1ec"},children:[
+   (0,M.jsx)("strong",{children:name}),
+   (0,M.jsxs)("label",{children:["Background ",(0,M.jsx)("input",{type:"color",value:draft.boundaryStyles?.[marker]?.bgColor||"#242424","aria-label":name+" background",onChange:event=>changeBoundary(marker,{bgColor:event.target.value})})]}),
+   (0,M.jsxs)("label",{children:["Text ",(0,M.jsx)("input",{type:"color",value:draft.boundaryStyles?.[marker]?.fontColor||"#f3f1ec","aria-label":name+" text",onChange:event=>changeBoundary(marker,{fontColor:event.target.value})})]})
+  ]});
+ }
  function choose(key){setType(key);setDraft(state.doc.settings?.serviceThemes?.[key]||hwpServiceThemeSeed(state.doc,key))}
  function changeHeader(index,patch){
   setDraft(current=>({...current,headers:current.headers.map((item,i)=>i===index?{...item,...patch}:item)}));
@@ -3737,7 +3791,7 @@ function HwpServiceThemeSettings(){
   setDraft(current=>({...current,headers:updated}));
  }
  function add(){setDraft(current=>({...current,headers:[...current.headers,{key:"custom-"+w(),name:"New Header",bgColor:"#242424",fontColor:"#f3f1ec"}]}))}
- function remove(key){if(key==="sermon"||key==="praise-songs")return;setDraft(current=>({...current,headers:current.headers.filter(item=>item.key!==key)}))}
+ function remove(key){if(key==="sermon"||key==="praise-songs")return;setDraft(current=>({...current,headers:current.headers.filter(item=>item.key!==key),presentations:(current.presentations||[]).map(row=>row.headerKey===key?{...row,headerKey:null}:row)}))}
  function changeBoundary(marker,patch){setDraft(current=>({...current,boundaryStyles:{...current.boundaryStyles,[marker]:{...(current.boundaryStyles?.[marker]||{}),...patch}}}))}
  function save(){
   const normalized={...draft,headers:headers.filter(item=>String(item.name||"").trim()).map(item=>({...item,name:item.name.trim().slice(0,90)}))};
@@ -3746,17 +3800,20 @@ function HwpServiceThemeSettings(){
   toast("Service theme saved and applied to matching published schedules");
  }
  return(0,M.jsxs)(`div`,{className:`stack hwp-service-theme-editor`,children:[
-  (0,M.jsx)(`p`,{className:`hint`,children:`Set header order, names and colors for each Ministry Connect schedule type. Existing song presentations, sermon assignments and medleys remain linked when a theme is applied.`}),
+  (0,M.jsx)(`p`,{className:`hint`,children:`Arrange permanent service boundaries, headers and recurring presentations for each Ministry Connect schedule type. Presentations added here appear automatically in matching services; songs, sermon imports and medleys remain linked.`}),
   (0,M.jsxs)(`label`,{className:`field`,children:[
    (0,M.jsx)(`span`,{className:`lbl`,children:`Ministry Connect service template`}),
    (0,M.jsx)(`select`,{value:type,"aria-label":`Service theme type`,onChange:event=>choose(event.target.value),children:types.map(item=>(0,M.jsx)(`option`,{value:item.id,children:item.name},item.id))})
   ]}),
   (0,M.jsxs)(`div`,{className:`hwp-theme-toolbar`,children:[
-   (0,M.jsx)(`strong`,{children:`Service headers`}),
+   (0,M.jsx)(`strong`,{children:`Service layout`}),
    (0,M.jsx)(`button`,{type:`button`,className:`btn`,onClick:()=>setDraft(hwpServiceThemeSeed(state.doc,type)),children:`Use current service layout`}),
    (0,M.jsx)(`button`,{type:`button`,className:`btn`,onClick:add,children:`+ Add header`})
   ]}),
-  (0,M.jsx)(`div`,{className:`hwp-theme-headers`,children:headers.map((row,index)=>(0,M.jsxs)(`div`,{className:`hwp-theme-header-row`,children:[
+  presentationSection("before",null,"Before Service Start"),
+  boundary("start"),
+  presentationSection("inside",null,"After Service Start / before first header"),
+  (0,M.jsx)(`div`,{className:`hwp-theme-headers`,children:headers.map((row,index)=>(0,M.jsxs)("div",{className:"stack",children:[(0,M.jsxs)(`div`,{className:`hwp-theme-header-row`,children:[
    (0,M.jsx)(`div`,{className:`hwp-theme-swatch`,style:{background:row.bgColor,color:row.fontColor},children:row.name}),
    (0,M.jsxs)(`label`,{className:`hwp-theme-header-name`,children:[
     (0,M.jsx)(`span`,{children:`Header`}),
@@ -3769,13 +3826,9 @@ function HwpServiceThemeSettings(){
     (0,M.jsx)(`button`,{type:`button`,title:`Move down`,disabled:index===headers.length-1,onClick:()=>move(index,1),children:`↓`}),
     (0,M.jsx)(`button`,{type:`button`,title:`Remove header`,disabled:row.key==="praise-songs"||row.key==="sermon",onClick:()=>remove(row.key),children:`×`})
    ]})
-  ]},row.key+"-"+index))}),
-  (0,M.jsx)(`h4`,{children:`Service boundaries`}),
-  (0,M.jsx)(`div`,{className:`hwp-theme-boundaries`,children:["start","end"].map(marker=>(0,M.jsxs)(`div`,{className:`hwp-theme-boundary-row`,children:[
-   (0,M.jsx)(`strong`,{children:marker==="start"?"Service Start":"Service End"}),
-   (0,M.jsxs)(`label`,{children:[`Background `,(0,M.jsx)(`input`,{type:`color`,value:draft.boundaryStyles?.[marker]?.bgColor||"#242424",onChange:event=>changeBoundary(marker,{bgColor:event.target.value})})]}),
-   (0,M.jsxs)(`label`,{children:[`Text `,(0,M.jsx)(`input`,{type:`color`,value:draft.boundaryStyles?.[marker]?.fontColor||"#f3f1ec",onChange:event=>changeBoundary(marker,{fontColor:event.target.value})})]})
-  ]},marker))}),
+  ]}),presentationSection("inside",row.key,"Recurring presentations under "+row.name)]},row.key))}),
+  boundary("end"),
+  presentationSection("after",null,"After Service End"),
   (0,M.jsx)(`button`,{type:`button`,className:`btn primary hwp-theme-save`,onClick:save,children:`Save Service Theme`}),
   (0,M.jsx)(`p`,{className:`hint`,children:`Published schedules use the theme matching their Ministry Connect service type. Custom templates appear when their IDs are included in synced schedules. The Praise Songs and Sermon headers stay linked to their automatic imports.`})
  ]})
