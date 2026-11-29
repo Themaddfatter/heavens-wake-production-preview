@@ -38,7 +38,15 @@ test('both template entry points expose the same title layouts and edit action',
  assert.ok(panel.includes('M.jsx(HwpSermonTitleTemplateSection'));
  assert.ok(settings.includes('M.jsx(HwpSermonTitleTemplateSection'));
  assert.ok(settings.includes('hwpOpenSermonTitleTemplate(n,theme,e)'));
- assert.ok(html.includes('name="hwp-release" content="hwp-scripture-edition-labels-v1"'));
+ assert.ok(html.includes('name="hwp-release" content="hwp-geometry-only-resize-speaker-v1"'));
  const notice=readFileSync('hwp-update-notice.js','utf8');
  assert.ok(notice.includes('loadedRelease!==publishedRelease'));
+});
+
+
+test('Spanish sermon title speaker honors Spanish abbreviations in existing published metadata',()=>{
+ const data=ctx.hwpLocalizedSermonTitleData({hwpSermonTitle:'Faith',hwpSermonTitleEn:'Faith',hwpSermonTitleEs:'Fe',hwpSermonSpeaker:'Bro. Daniel',hwpSermonSpeakerEn:'Bro. Daniel',hwpSermonSpeakerEs:'Bro. Daniel'});
+ assert.equal(data.hwpSermonSpeakerEn,'Bro. Daniel');assert.equal(data.hwpSermonSpeakerEs,'Hno. Daniel');
+ const single=ctx.hwpLocalizedSermonTitleData({hwpSermonTitle:'Fe',hwpSermonTitleEs:'Fe',hwpSermonSpeaker:'Bro Daniel'});
+ assert.equal(single.hwpSermonSpeaker,'Hno. Daniel');assert.equal(single.hwpSermonSpeakerEs,'Hno. Daniel');
 });
