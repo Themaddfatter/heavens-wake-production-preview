@@ -37,8 +37,8 @@ test('both template entry points expose the same title layouts and edit action',
  const settings=html.slice(html.indexOf('i===`Templates`&&'),html.indexOf(',i===`Transitions`&&',html.indexOf('i===`Templates`&&')));
  assert.ok(panel.includes('M.jsx(HwpSermonTitleTemplateSection'));
  assert.ok(settings.includes('M.jsx(HwpSermonTitleTemplateSection'));
- assert.ok(settings.includes('hwpOpenSermonTitleTemplate(n,theme,e)'));
- assert.ok(html.includes('name="hwp-release" content="hwp-geometry-only-resize-speaker-v1"'));
+ assert.ok(settings.includes('hwpOpenSermonTitleTemplate(n,theme,e,\"settings\")'));
+ assert.ok(html.includes('name="hwp-release" content="hwp-template-return-overlays-v1"'));
  const notice=readFileSync('hwp-update-notice.js','utf8');
  assert.ok(notice.includes('loadedRelease!==publishedRelease'));
 });
@@ -49,4 +49,18 @@ test('Spanish sermon title speaker honors Spanish abbreviations in existing publ
  assert.equal(data.hwpSermonSpeakerEn,'Bro. Daniel');assert.equal(data.hwpSermonSpeakerEs,'Hno. Daniel');
  const single=ctx.hwpLocalizedSermonTitleData({hwpSermonTitle:'Fe',hwpSermonTitleEs:'Fe',hwpSermonSpeaker:'Bro Daniel'});
  assert.equal(single.hwpSermonSpeaker,'Hno. Daniel');assert.equal(single.hwpSermonSpeakerEs,'Hno. Daniel');
+});
+
+
+test('Done restores exact prior workspace and opens the originating template panel',()=>{
+ const begin=html.indexOf('function hwpEnterTemplate('),end=html.indexOf('function qt(',begin);
+ const {hwpEnterTemplate,hwpLeaveTemplate}=new Function(html.slice(begin,end)+';return {hwpEnterTemplate,hwpLeaveTemplate}')();
+ const before={mode:'show',activePresentationId:'previous',selectedSlideIds:['slide2'],selectedObjectIds:['obj'],inspectorTab:'slide',editorTextOutput:'stage',playlistId:'service',zoom:.5};
+ const editing=hwpEnterTemplate(before,{editingTemplateId:'title',mode:'edit',selectedObjectIds:['field'],inspectorTab:'text',editorTextOutput:'audience',hwpTemplateReturnPanel:'settings'});
+ const result=hwpLeaveTemplate({...editing,zoom:1,inspectorTab:'text'});
+ for(const key of Object.keys(before))assert.deepEqual(result[key],before[key]);
+ assert.equal(result.editingTemplateId,null);assert.equal(result.hwpTemplateReturnPanel,'settings');assert.equal(result.hwpTemplateReturnSeq,1);
+ assert.ok(html.includes('type:"hwp-finish-template"'));
+ assert.ok(html.includes('templateReturnSeen.current=seq'));
+ assert.ok(html.includes('.app:has([role="dialog"],.modal-back,.templates-panel,.menu,.popover)>.hwp-pane-resize{visibility:hidden;pointer-events:none}'));
 });
