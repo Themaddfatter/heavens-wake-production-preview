@@ -477,5 +477,33 @@ test("theme drag and drop moves headers with their entries and reassigns present
  const after=ctx.hwpMoveServiceThemeItem(cross,{kind:"presentation",key:"b"},{kind:"section",zone:"after",headerKey:null});
  assert.equal(after.presentations[2].zone,"after");
  assert.equal(after.presentations[2].headerKey,null);
- assert.equal(ctx.hwpMoveServiceThemeItem(theme,{kind:"header",key:"sermon"},{kind:"section",zone:"before"}),theme);
+ const outside=ctx.hwpMoveServiceThemeItem(theme,{kind:"header",key:"sermon"},{kind:"section",zone:"before"});
+ assert.equal(outside.headers.find(h=>h.key==="sermon").zone,"before");
+ assert.equal(outside.presentations.find(p=>p.key==="b").zone,"before");
+});
+
+test("service themes support headers and linked presentations before and after fixed boundaries",()=>{
+ let base={...fixture(),hwpScheduleId:"schedule"};
+ base=ctx.hwpServiceCreateMedley(base,get("song-b",base).id,get("song-a",base).id,presentations);
+ const theme={headers:[{key:"praise-songs",name:"Praise Songs",zone:"before"},{key:"sermon",name:"Sermon",zone:"after"},{key:"announcements",name:"Announcements",zone:"after"}],presentations:[{key:"welcome",presentationId:"welcome",zone:"before",headerKey:"praise-songs"},{key:"goodbye",presentationId:"goodbye",zone:"after",headerKey:"announcements"}]};
+ const lib=[...presentations,{id:"welcome"},{id:"goodbye"}];
+ const updated=ctx.hwpApplyServiceThemeToPlaylist(base,theme,lib);
+ assert.equal(ctx.hwpServiceZone(byKey(updated,"praise-songs")),"before");
+ assert.equal(ctx.hwpServiceZone(get("song-a",updated)),"before");
+ assert.equal(get("song-b",updated).medleyParentId,get("song-a",updated).id);
+ assert.equal(get("welcome",updated).groupHeaderId,byKey(updated,"praise-songs").id);
+ assert.equal(ctx.hwpServiceZone(byKey(updated,"sermon")),"after");
+ assert.equal(ctx.hwpServiceZone(get("scripture",updated)),"after");
+ assert.equal(get("scripture",updated).groupHeaderId,byKey(updated,"sermon").id);
+ assert.equal(ctx.hwpApplyServiceThemeToPlaylist(updated,theme,lib),updated);
+ const ensured=ctx.hwpEnsureServiceHeaders(updated);
+ assert.equal(ctx.hwpServiceZone(byKey(ensured,"praise-songs")),"before");
+ assert.equal(ctx.hwpServiceZone(byKey(ensured,"sermon")),"after");
+ const appended=ctx.hwpServiceAppendPresentation(ensured,"new-song","song");
+ assert.equal(ctx.hwpServiceZone(get("new-song",appended)),"before");
+ const returned=ctx.hwpMoveServiceThemeItem(theme,{kind:"header",key:"praise-songs"},{kind:"section",zone:"inside",atStart:true});
+ assert.equal(returned.presentations.find(p=>p.key==="welcome").zone,"inside");
+ const standalone=ctx.hwpMoveServiceThemeItem(theme,{kind:"presentation",key:"welcome"},{kind:"section",zone:"after",headerKey:null});
+ assert.equal(standalone.presentations.find(p=>p.key==="welcome").headerKey,null);
+ assert.equal(standalone.presentations.find(p=>p.key==="welcome").zone,"after");
 });

@@ -1809,3 +1809,8 @@ html.hwp-ios-standalone:has(.hwp-access-shell) #hwp-native-top{background:#fff!i
 .hwp-service-theme-editor :is(.hwp-theme-drop-before,.hwp-theme-drop-after)::after{content:"";position:absolute;left:0;right:0;height:3px;z-index:3;border-radius:2px;background:var(--accent,#297ac1);pointer-events:none}
 .hwp-service-theme-editor .hwp-theme-drop-before::after{top:-3px}
 .hwp-service-theme-editor .hwp-theme-drop-after::after{bottom:-3px}
+
+/* Entire pre-service and post-service sections accept service-theme drops, even when empty. */
+.hwp-service-theme-editor .hwp-theme-zone-section{min-height:72px;position:relative;border-radius:6px}
+.hwp-service-theme-editor .hwp-theme-zone-section:has(.hwp-theme-drop-after){background:color-mix(in srgb,var(--accent,#297ac1) 8%,transparent)}
+.hwp-service-theme-editor .hwp-theme-headers:empty{display:none}
