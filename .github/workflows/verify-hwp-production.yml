@@ -107,7 +107,9 @@ jobs:
               && grep -Fq 'hwp-presentation-note-toggle' "$RUNNER_TEMP/hwp-home.html" \
               && grep -Fq 'hwp-medley-join-target' "$RUNNER_TEMP/hwp-access.css" \
               && grep -Fq 'function hwpMedleyDragDetach' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'Medley glow color' "$RUNNER_TEMP/hwp-home.html" \
+              && ! grep -Fq 'Medley glow color' "$RUNNER_TEMP/hwp-home.html" \
+              && ! grep -Fq 'Medley glow intensity' "$RUNNER_TEMP/hwp-home.html" \
+              && grep -Fq 'medley-no-glow-v1' "$RUNNER_TEMP/hwp-home.html" \
               && grep -Fq 'hwp-medley-detach-ready' "$RUNNER_TEMP/hwp-access.css" \
               && grep -Fq '.hwp-medley-frame' "$RUNNER_TEMP/hwp-access.css" \
               && grep -Fq 'hwpPresentationView' "$RUNNER_TEMP/hwp-home.html" \
