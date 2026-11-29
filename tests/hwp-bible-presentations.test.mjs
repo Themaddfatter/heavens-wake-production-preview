@@ -285,3 +285,18 @@ test("right-click presentation and slide menus resolve and render the same medle
  const slide=scope.HwpSlideBatchOptions({...props,chosen:[{presentationId:"p",slide:{id:"s"}}]});
  assert.ok(slide.props.children.some(x=>x?.type===scope.HwpContextMedleyMenu));
 });
+
+
+test("existing HWS multi-translation presentations use the same ordered abbreviations as Bible imports",()=>{
+ const original={category:"scripture",translation:"MUL",translations:["KJV","RVR1960"],slides:[slide("KJV"),slide("RVR1960"),slide("KJV")]};
+ const repaired=vm.hwpScriptureEditionSummary(original);
+ assert.equal(repaired.translation,"KJV / RVR1960");
+ assert.deepEqual(Array.from(repaired.translations),["KJV","RVR1960"]);
+ assert.equal(repaired.slides,original.slides);
+ assert.equal(vm.hwpScriptureEditionSummary(repaired),repaired);
+ const single={...original,slides:[slide("NKJV")]};
+ assert.equal(vm.hwpScriptureEditionSummary(single).translation,"NKJV");
+ assert.equal(vm.hwpScriptureEditionSummary({...original,category:"song"}).translation,"MUL");
+ assert.equal(vm.hwpScriptureEditionSummary({...original,slides:[{}]}).translation,"MUL");
+ assert.ok(html.includes("t=hwpScriptureEditionSummary(t)"));
+});
