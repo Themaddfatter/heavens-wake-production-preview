@@ -446,3 +446,21 @@ test("recurring theme presentations surround fixed boundaries and preserve servi
  assert.equal(ctx.hwpApplyServiceThemeToPlaylist(updated,{...theme,presentations:[]},library).items.some(row=>row.hwpThemePresentationKey),false);
  assert.equal(get("welcome",ctx.hwpApplyServiceThemeToPlaylist(base,theme,library.filter(p=>p.id!=="welcome"))),undefined);
 });
+
+test("theme editor uses identical header controls for both fixed boundaries and ordinary headers",()=>{
+ const section=html.slice(html.indexOf("function HwpServiceThemeSettings(){"),html.indexOf("function HwpPlaylistSettings(){"));
+ assert.ok(section.includes('function boundary(marker){return headerRow('));
+ assert.ok(section.includes('headerRow(row,index)'));
+ assert.ok(section.includes('boundary("start")')&&section.includes('boundary("end")'));
+ assert.ok(section.includes('fixed?(0,M.jsx)("span"'));
+ assert.ok(!section.includes('aria-label":"Add presentation "+label'));
+});
+test("theme picker reuses main presentation search and accumulates multiple selections",()=>{
+ const browser=html.slice(html.indexOf("function HwpPresentationBrowser("),html.indexOf("var Yi="));
+ const editor=html.slice(html.indexOf("function HwpServiceThemeSettings(){"),html.indexOf("function HwpPlaylistSettings(){"));
+ assert.ok(browser.includes('placeholder:`Search names and slide text`'));
+ assert.ok(browser.includes('ids.includes(p.id)?ids.filter(id=>id!==p.id):[...ids,p.id]'));
+ assert.ok(browser.includes('onChoosePresentations(selected)'));
+ assert.ok(editor.includes('onChoosePresentations:ids=>addPresentations(picker.zone,picker.headerKey,ids)'));
+ assert.ok(editor.includes('for(const presentationId of presentationIds)'));
+});
