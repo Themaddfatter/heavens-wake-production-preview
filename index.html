@@ -3207,8 +3207,8 @@ function hwpSameLookupTarget(a,b){return !!a&&!!b&&a.kind===b.kind&&(a.kind==="s
 function hwpLookupActive(state,service){const l=state.live,t=l.lookupTarget;if(!t||!l.slideId||l.hwpScheduleId!==service?.hwpScheduleId)return null;return (t.kind==="song"||t.kind==="service"&&l.hwpServiceItemId===t.itemId)&&l.presentationId===t.presentationId&&l.slideId===t.slideId&&l.cueIndex===t.cueIndex||t.kind==="scripture"&&l.presentationId==="lookup_"+t.id&&l.slideId==="lookup_"+t.id+"_0"?t:null}
 function hwpWorshipTarget(state,service,target){if(!service?.hwpScheduleId||service.hwpSchedulePublished===false||!target)return null;const row=service.items.find(item=>item.id===target.itemId&&item.presentationId===target.presentationId),presentation=row&&state.doc.presentations.find(p=>p.id===row.presentationId&&p.category==="song");if(!presentation)return null;const cue=Ce(presentation,{allGroups:true}).find(c=>c.index===target.cueIndex&&c.slide.id===target.slideId&&c.slide.enabled!==false);return cue?{itemId:row.id,presentationId:presentation.id,slideId:cue.slide.id,cueIndex:cue.index}:null}
 function hwpSermonRows(service){
- const rows=service?.items||[],headers=new Set(rows.filter(row=>row.header&&hwpPermanentServiceName(row)==="Sermon").map(row=>row.id));
- return rows.filter(row=>!row.header&&headers.has(row.groupHeaderId)&&row.presentationId);
+ const rows=service?.items||[],headers=new Map(rows.filter(row=>row.header&&hwpPermanentServiceName(row)==="Sermon").map(row=>[row.id,hwpServiceZone(row)]));
+ return rows.filter(row=>!row.header&&headers.get(row.groupHeaderId)===hwpServiceZone(row)&&row.presentationId);
 }
 function hwpSermonManifest(state,service){
  const byId=new Map(state.doc.presentations.map(p=>[p.id,p]));
