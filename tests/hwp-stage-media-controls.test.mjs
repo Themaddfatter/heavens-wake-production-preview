@@ -649,7 +649,17 @@ test('Editor deletion selects the next visible slide, then the previous one, wit
  assert.deepEqual(select(p,session,['1','2','3','4']).selectedSlideIds,[]);
  assert.deepEqual(select(p,session,['3']).selectedSlideIds,['2']);
  assert.deepEqual(select(p,session,['3']).selectedObjectIds,['old-object']);
- assert.ok(html.includes('session:e.session.mode===`edit`?hwpEditorDeleteSelection(ke(e),e.session,t.ids)'));
+ assert.ok(html.includes('case`delete-slides`:return hwpDeleteSlidesSafely(e,t.ids)'));
+ const remove=new Function(html.slice(start,end)+';return hwpDeleteSlidesSafely;')();
+ const state={doc:{presentations:[{...p,id:'p'}],playlists:[]},session,live:{}};
+ const actual=remove(state,['2']);
+ assert.deepEqual(actual.session.selectedSlideIds,['3']);
+ assert.deepEqual(actual.session.selectedObjectIds,[]);
+ assert.equal(actual.session.mode,'edit');
+ assert.deepEqual(actual.doc.presentations[0].slides.map(s=>s.id),['1','3','4']);
+ const previous=remove({...state,session:{...session,selectedSlideIds:['4']}},['4']);
+ assert.deepEqual(previous.session.selectedSlideIds,['3']);
+ assert.equal(previous.session.mode,'edit');
 });
 
 test('Changing a filmstrip label preserves slide order even when labels repeat',()=>{
