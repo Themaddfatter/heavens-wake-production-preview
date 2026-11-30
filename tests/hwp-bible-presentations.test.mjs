@@ -37,11 +37,7 @@ test("every translation has its own abbreviation tag, white background and black
   assert.equal(abbr(version),version);
   assert.ok(enriched.tags.includes(tagId(version)));
   assert.ok(enriched.tags.includes("custom-tag"),"preserve manual tags");
-  const badge=enriched.objects.find(o=>o.binding==="hwpBibleTranslationBadge");
-  assert.equal(badge.text,version);
-  assert.equal(badge.fill.color,"#ffffff");
-  assert.equal(badge.textStyle.color,"#000000");
-  assert.equal(badge.locked,true);
+  assert.equal(enriched.objects.some(o=>o.binding==="hwpBibleTranslationBadge"),false);
   const definitions=defineTags([{id:"custom-tag",name:"Other",color:"#00ff00"}],[enriched]);
   const tag=definitions.find(o=>o.id===tagId(version));
   assert.equal(tag.name,version);
@@ -55,14 +51,12 @@ test("translations remain separate on their respective Scripture slides",()=>{
  assert.deepEqual(Array.from(output,s=>s.tags.at(-1)),["hwp_bible_translation_KJV","hwp_bible_translation_ESV","hwp_bible_translation_NIV"]);
 });
 test("re-applying tag styles never duplicates badges or tags",()=>{
- let s=slide("RVR1960");
+ let s=slide("RVR1960");s.objects.push({id:"hwp_bible_badge_old",binding:"hwpBibleTranslationBadge",text:"RVR1960"});
  for(let i=0;i<4;i++)s=decorate(s,defaults,1920,1080);
- assert.equal(s.objects.filter(o=>o.binding==="hwpBibleTranslationBadge").length,1);
+ assert.equal(s.objects.filter(o=>o.binding==="hwpBibleTranslationBadge").length,0);
  assert.equal(s.tags.filter(t=>t.startsWith("hwp_bible_translation_")).length,1);
  const afterChange=decorate(s,{...defaults,translationBadgePosition:"bottom-left",translationBadgeSize:60},1920,1080);
- assert.equal(afterChange.objects.filter(o=>o.binding==="hwpBibleTranslationBadge").length,1);
- assert.ok(afterChange.objects.find(o=>o.binding==="hwpBibleTranslationBadge").y>500);
- assert.ok(afterChange.objects.find(o=>o.binding==="hwpBibleTranslationBadge").x<150);
+ assert.equal(afterChange.objects.filter(o=>o.binding==="hwpBibleTranslationBadge").length,0);
 });
 test("turning badge visibility off preserves the actual translation tag",()=>{
  const enriched=decorate(slide("KJV"),{...defaults,translationBadgeVisible:false},1920,1080);
@@ -103,7 +97,7 @@ test("Bible creation, settings controls and import still use the existing transl
  assert.ok(html.includes('scriptureSets.map(block=>hwpBibleAbbreviation(block.translation)).join(" / ")'));
  assert.ok(html.includes("hwpDefineBibleTranslationTags(e.doc.tags,s)"));
  assert.ok(html.includes('case'+String.fromCharCode(96)+'hwp-sync-bible-styles'+String.fromCharCode(96)));
- assert.ok(html.includes("Apply translation tags and badges to existing Scripture slides"));
+ assert.ok(html.includes("Apply translation tags to existing Scripture slides"));
 });
 
 
@@ -121,17 +115,15 @@ test("ordinary Bible screen has directly usable multi-translation selection",()=
  assert.deepEqual(Array.from(vm.hwpBibleChosenTranslations(available,["KJV"],2)),["KJV","ESV"]);
 });
 
-test("old Scripture slides visibly receive badges without mutating saved data",()=>{
- const old=slide("NIV","legacy-bible-slide");
- assert.equal(old.objects.length,1);
+test("old Scripture slides never display corner badges, without mutating saved data",()=>{
+ const old=slide("NIV","legacy-bible-slide");old.objects.push({id:"hwp_bible_badge_old",binding:"hwpBibleTranslationBadge",text:"NIV"});
+ assert.equal(old.objects.length,2);
  const projected={key:old.id,width:1920,height:1080,background:{type:"none"},objects:old.objects.slice()};
  const displayed=vm.hwpBibleDisplaySlide(projected,old,defaults);
- assert.equal(displayed.objects.length,2);
- assert.equal(displayed.objects.at(-1).text,"NIV");
- assert.equal(displayed.objects.at(-1).fill.color,"#ffffff");
- assert.equal(displayed.objects.at(-1).textStyle.color,"#000000");
- assert.equal(old.objects.length,1,"stored library must remain untouched");
- assert.equal(projected.objects.length,1,"projection input must remain untouched");
+ assert.equal(displayed.objects.length,1);
+ assert.equal(displayed.objects[0].binding,"lyrics");
+ assert.equal(old.objects.length,2,"stored library must remain untouched");
+ assert.equal(projected.objects.length,2,"projection input must remain untouched");
  const hidden=vm.hwpBibleDisplaySlide(projected,old,{...defaults,translationBadgeVisible:false});
  assert.equal(hidden.objects.length,1);
  const nonBible={id:"song",objects:[{id:"lyrics"}]};

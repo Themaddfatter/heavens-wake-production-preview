@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const source=html.slice(html.indexOf('function hwpBilingualSettings('),html.indexOf('function hwpBibleAbbreviation('));
 const ref=(r,v)=>(v.startsWith('RVR')?'Hechos':'Acts')+' '+r.chapter+':'+r.verses[0]+' - '+v;
-const helpers=new Function('formatScriptureRef','xt','Tt','Mt','St','Dt',source+';return {hwpBilingualVersions,hwpPrepareBilingualScripture,hwpBilingualSlide,hwpBilingualSettings,hwpEnsureBilingualLayout}')(ref,v=>({file:false}),null,null,()=>true,async (v,b,c,f,l)=>Array.from({length:l-f+1},(_,i)=>({n:f+i,text:v+' text'})));
+const helpers=new Function('formatScriptureRef','xt','Tt','Mt','St','Dt',source+';return {hwpBilingualVersions,hwpPrepareBilingualScripture,hwpBilingualSlide,hwpBilingualSettings,hwpEnsureBilingualLayout,hwpApplyDualScriptureTemplate,hwpDualTemplateRevision,hwpStripBibleBadge}')(ref,v=>({file:false}),null,null,()=>true,async (v,b,c,f,l)=>Array.from({length:l-f+1},(_,i)=>({n:f+i,text:v+' text'})));
 const cfg={bilingualScripture:true,bilingualTopLanguage:'es',bilingualEnglishTranslation:'NIV',bilingualSpanishTranslation:'RVR1960'};
 test('preserves explicit edition and fills missing language, ordered according to settings',()=>{
  assert.deepEqual(helpers.hwpBilingualVersions(['KJV'],cfg),['RVR1960','KJV']);
@@ -24,7 +24,7 @@ test('missing edition is fetched, both texts and references share one slide',asy
  assert.deepEqual(slide.scripture.translations,['RVR1960','KJV']);
 });
 test('all direct import paths connect to the new settings',()=>{
- for(const marker of ['HwpBilingualScriptureSettings,{bible:o.bible','bilingual?hwpBilingualSlide(slide,scriptureSets)','ready.push(await hwpPrepareBilingualScripture','const action=await hwpPrepareBilingualScripture','const selected=hwpBilingualVersions','hwpBilingualLookupTarget(target,before.state.doc.settings)'])assert.ok(html.includes(marker),marker);
+ for(const marker of ['HwpBilingualScriptureSettings,{bible:o.bible','bilingual?hwpApplyDualScriptureTemplate(hwpBilingualSlide(slide,scriptureSets)','ready.push(await hwpPrepareBilingualScripture','const action=await hwpPrepareBilingualScripture','const selected=hwpBilingualVersions','hwpBilingualLookupTarget(target,before.state.doc.settings)'])assert.ok(html.includes(marker),marker);
 });
 
 test('existing combined bilingual slides upgrade once without changing the language order',()=>{
@@ -34,4 +34,19 @@ test('existing combined bilingual slides upgrade once without changing the langu
  assert.equal(updated.objects.find(o=>o.binding==='hwpBilingualReference').text,'Hechos 2:38 - RVR1909');
  assert.equal(helpers.hwpEnsureBilingualLayout(updated),updated);
  assert.equal(legacy.objects.length,2);
+});
+
+test('dedicated template populates live content instead of sample text and uses independent positions and styles',()=>{
+ const theme={id:'hwp_dual_scripture_template',background:{type:'color',color:'#224466'},canvasObjects:['reference','lyrics','hwpBilingualReference','hwpBilingualLyrics'].map((binding,i)=>({id:'field'+i,binding,kind:'text',text:'sample',x:100+i*20,y:50+i*200,width:1400,height:120,textStyle:{fontSize:35+i*10,color:'#abcdef'},hwpTextScreens:{livestream:{x:50,y:10,width:400,height:100,text:'sample',textStyle:{fontSize:20}}}}))};
+ const slide={id:'slide',scripture:{book:'Acts',chapter:2,verses:[38],hwpBilingualParts:[{translation:'RVR1909',text:'38 Spanish'},{translation:'KJV',text:'38 English'}]},objects:[]};
+ const result=helpers.hwpApplyDualScriptureTemplate(slide,theme);
+ assert.equal(result.background.color,'#224466');
+ assert.deepEqual(result.objects.map(o=>o.text),['Hechos 2:38 - RVR1909','38 Spanish','Acts 2:38 - KJV','38 English']);
+ assert.equal(result.objects[3].x,160);assert.equal(result.objects[3].textStyle.fontSize,65);
+ assert.equal(result.objects[3].hwpTextScreens.livestream.text,'38 English');
+ assert.equal(helpers.hwpApplyDualScriptureTemplate(result,theme),result);
+ const revised={...theme,canvasObjects:theme.canvasObjects.map(o=>({...o,x:o.x+100}))};
+ assert.equal(helpers.hwpApplyDualScriptureTemplate(result,revised).objects[0].x,200);
+ assert.equal(helpers.hwpApplyDualScriptureTemplate({id:'single',scripture:{translation:'KJV'}},theme).id,'single');
+ assert.equal(helpers.hwpStripBibleBadge({...slide,objects:[{id:'hwp_bible_badge_test',binding:'hwpBibleTranslationBadge'}]}).objects.length,0);
 });
