@@ -67,3 +67,15 @@ test('actual startup template creation accepts a legacy theme without decor or c
  assert.ok(theme);assert.equal(theme.canvasObjects.length,5);assert.ok(theme.canvasObjects.every(o=>o.textStyle.shadow&&o.textStyle.stroke&&o.stroke&&o.shadow));
  assert.equal(actual.hwpEnsureDualScriptureTheme(result),result);
 });
+
+test('actual library startup callback processes Scripture without referencing a shadowed presentation variable',()=>{
+ const start=html.indexOf('let n=t.slides.map(slide=>{let e=hwpStripBibleBadge(slide);',html.indexOf('function Kt(e){'));
+ const end=html.indexOf('n.some((t,n)=>',start);
+ assert.ok(start>=0&&end>start);
+ const normalize=new Function('t','configuredScriptureDoc','hwpStripBibleBadge','hwpNormalizeDualSlideSafely','Rt',html.slice(start,end)+'return n;');
+ const presentation={width:1920,height:1080,slides:[{id:'scripture',scripture:{book:'Acts',chapter:2,verses:[38],translation:'KJV'},objects:[]},{id:'legacy',objects:[]},{id:'song',objects:[]}]};
+ const output=normalize(presentation,{themes:[]},s=>s,(s,d,w,h)=>({...s,dimensions:[w,h]}),s=>s.id==='legacy'?{translation:'KJV'}:null);
+ assert.deepEqual(output[0].dimensions,[1920,1080]);
+ assert.equal(output[1].scripture.translation,'KJV');
+ assert.equal(output[2],presentation.slides[2]);
+});
