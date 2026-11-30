@@ -75,7 +75,7 @@ jobs:
           NODE
 
       - name: Run Bible and local media regression tests
-        run: node --test tests/hwp-metallic-colors.test.mjs tests/hwp-label-registry.test.mjs tests/hwp-selected-presentation-background.test.mjs tests/hwp-sermon-title-layouts.test.mjs tests/hwp-text-resize.test.mjs tests/hwp-grid-controls.test.mjs tests/hwp-screen-hotplug.test.mjs tests/hwp-native-screens.test.mjs tests/hwp-mobile-companion.test.mjs tests/hwp-sermon-control.test.mjs tests/hwp-mixer-cursor.test.mjs tests/hwp-service-medleys.test.mjs tests/hwp-bible-presentations.test.mjs tests/hwp-song-labels.test.mjs tests/hwp-stage-media-controls.test.mjs sync-staging/hwp-local-media-sync.test.mjs sync-staging/hwp-cloud-media.test.mjs sync-staging/hwp-recovery.test.mjs
+        run: node --test tests/hwp-bilingual-scripture.test.mjs tests/hwp-metallic-colors.test.mjs tests/hwp-label-registry.test.mjs tests/hwp-selected-presentation-background.test.mjs tests/hwp-sermon-title-layouts.test.mjs tests/hwp-text-resize.test.mjs tests/hwp-grid-controls.test.mjs tests/hwp-screen-hotplug.test.mjs tests/hwp-native-screens.test.mjs tests/hwp-mobile-companion.test.mjs tests/hwp-sermon-control.test.mjs tests/hwp-mixer-cursor.test.mjs tests/hwp-service-medleys.test.mjs tests/hwp-bible-presentations.test.mjs tests/hwp-song-labels.test.mjs tests/hwp-stage-media-controls.test.mjs sync-staging/hwp-local-media-sync.test.mjs sync-staging/hwp-cloud-media.test.mjs sync-staging/hwp-recovery.test.mjs
 
       - name: Confirm live HWP Bible and service medley release
         shell: bash
@@ -121,7 +121,8 @@ jobs:
               && grep -Fq '.hwp-medley-frame' "$RUNNER_TEMP/hwp-access.css" \
               && grep -Fq 'hwpPresentationView' "$RUNNER_TEMP/hwp-home.html" \
               && grep -Fq 'function HwpAccessGate' "$RUNNER_TEMP/hwp-home.html" \
-                            && grep -Fq 'function HwpBibleInlineTranslationPicker' "$RUNNER_TEMP/hwp-home.html" \
+                            && grep -Fq 'name="hwp-bilingual-scripture-release" content="same-slide-v1"' "$RUNNER_TEMP/hwp-home.html" \
+              && grep -Fq 'function HwpBibleInlineTranslationPicker' "$RUNNER_TEMP/hwp-home.html" \
               && grep -Fq 'Number of Bible translations' "$RUNNER_TEMP/hwp-home.html" \
               && grep -Fq 'function hwpBibleDisplaySlide' "$RUNNER_TEMP/hwp-home.html" \
               && grep -Fq '.bible-side .hwp-bible-inline-versions' "$RUNNER_TEMP/hwp-access.css" \
