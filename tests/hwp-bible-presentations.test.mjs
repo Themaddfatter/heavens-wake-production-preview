@@ -18,7 +18,7 @@ test("account and library startup remain unchanged",()=>{
  assert.ok(html.includes("function HwpAccessGate({mode})"));
  assert.ok(html.includes("hwpCloudBoot().then(sys=>"));
 });
-const head=html.indexOf("function hwpBibleAbbreviation(value)");
+const head=html.indexOf("function hwpBilingualSettings(bible={})");
 const tail=html.indexOf("function de(e,t=24,n=24)",head);
 assert.ok(head>0&&tail>head,"Scripture helpers must follow existing design functions");
 const source=html.slice(head,tail);
