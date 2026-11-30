@@ -1354,14 +1354,14 @@ function hwpLocalizedSermonTitleData(data){
 function hwpSermonTitleMode(data){return "bilingual"}
 function hwpDefaultSermonTitleTheme(mode="bilingual"){
  const themeId=mode==="single"?HWP_SERMON_TITLE_SINGLE_THEME:HWP_SERMON_TITLE_THEME;
- const name=mode==="single"?"Single Language":"Bilingual (English + Spanish)";
+ const name=mode==="single"?"Single Language":"Sermon Title";
  const objects=hwpSermonTitleFields(mode).map((f,i)=>hwpSermonTitleField(f,"title_"+mode+"_"+i));
  return {..._e({background:{type:"color",color:"#000000"},objects},name,themeId,"sermon-title"),hwpStandalonePreview:true,hwpSermonTitleLayoutVersion:mode==="single"?2:3};
 }
 const HWP_TITLE_LEGACY_BINDINGS={hwpSermonSpeakerEn:"hwpSermonSpeaker",hwpSermonSpeakerEs:"hwpSermonSpeaker",hwpSermonMainScriptureEn:"hwpSermonMainScriptureBilingual",hwpSermonMainScriptureEs:"hwpSermonMainScriptureBilingual",hwpSermonSeriesEn:"hwpSermonSeriesBilingual",hwpSermonSeriesEs:"hwpSermonSeriesBilingual"};
 function hwpEnsureSermonTitleThemes(themes){
  const old=themes.find(t=>t.id===HWP_SERMON_TITLE_THEME),single=themes.find(t=>t.id===HWP_SERMON_TITLE_SINGLE_THEME);
- if(old?.hwpSermonTitleLayoutVersion===3)return single?themes.filter(t=>t.id!==HWP_SERMON_TITLE_SINGLE_THEME):themes;
+ if(old?.hwpSermonTitleLayoutVersion===3){const active=single?themes.filter(t=>t.id!==HWP_SERMON_TITLE_SINGLE_THEME):themes;return old.name==="Sermon Title"?active:active.map(t=>t.id===HWP_SERMON_TITLE_THEME?{...t,name:"Sermon Title"}:t)}
  const singleFields=new Set(hwpSermonTitleFields("single").map(f=>f[0])),bilingualFields=new Set(hwpSermonTitleFields("bilingual").map(f=>f[0])),known=new Set([...singleFields,...bilingualFields,...Object.keys(HWP_TITLE_LEGACY_BINDINGS)]);
  const oldObjects=old?.canvasObjects||[],hasBilingual=old?.hwpSermonTitleLayoutVersion>=2||oldObjects.some(o=>bilingualFields.has(o.binding)&&!singleFields.has(o.binding)||Object.hasOwn(HWP_TITLE_LEGACY_BINDINGS,o.binding)),hasSingle=!hasBilingual&&oldObjects.some(o=>singleFields.has(o.binding));
  function migrate(mode,existing){
