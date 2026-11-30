@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const source=html.slice(html.indexOf('function hwpBilingualSettings('),html.indexOf('function hwpBibleAbbreviation('));
 const ref=(r,v)=>(v.startsWith('RVR')?'Hechos':'Acts')+' '+r.chapter+':'+r.verses[0]+' - '+v;
-const helpers=new Function('formatScriptureRef','xt','Tt','Mt','St','Dt',source+';return {hwpBilingualVersions,hwpPrepareBilingualScripture,hwpBilingualSlide,hwpBilingualSettings,hwpEnsureBilingualLayout,hwpApplyDualScriptureTemplate,hwpDualTemplateRevision,hwpStripBibleBadge}')(ref,v=>({file:false}),null,null,()=>true,async (v,b,c,f,l)=>Array.from({length:l-f+1},(_,i)=>({n:f+i,text:v+' text'})));
+const helpers=new Function('formatScriptureRef','xt','Tt','Mt','St','Dt',source+';return {hwpBilingualVersions,hwpPrepareBilingualScripture,hwpBilingualSlide,hwpBilingualSettings,hwpEnsureBilingualLayout,hwpApplyDualScriptureTemplate,hwpDualTemplateRevision,hwpStripBibleBadge,hwpNormalizeDualSlideSafely}')(ref,v=>({file:false}),null,null,()=>true,async (v,b,c,f,l)=>Array.from({length:l-f+1},(_,i)=>({n:f+i,text:v+' text'})));
 const cfg={bilingualScripture:true,bilingualTopLanguage:'es',bilingualEnglishTranslation:'NIV',bilingualSpanishTranslation:'RVR1960'};
 test('preserves explicit edition and fills missing language, ordered according to settings',()=>{
  assert.deepEqual(helpers.hwpBilingualVersions(['KJV'],cfg),['RVR1960','KJV']);
@@ -49,4 +49,21 @@ test('dedicated template populates live content instead of sample text and uses 
  assert.equal(helpers.hwpApplyDualScriptureTemplate(result,revised).objects[0].x,200);
  assert.equal(helpers.hwpApplyDualScriptureTemplate({id:'single',scripture:{translation:'KJV'}},theme).id,'single');
  assert.equal(helpers.hwpStripBibleBadge({...slide,objects:[{id:'hwp_bible_badge_test',binding:'hwpBibleTranslationBadge'}]}).objects.length,0);
+});
+
+test('login migration preserves older or incomplete saved Scripture without throwing',()=>{
+ const bad={id:'old',scripture:{verses:[1],hwpBilingualParts:[{translation:'KJV',text:'old'},{translation:'RVR1909',text:'old'}]},objects:[]};
+ assert.equal(helpers.hwpNormalizeDualSlideSafely(bad,{themes:[]},1920,1080),bad);
+ const valid={...bad,scripture:{...bad.scripture,book:'Acts',chapter:2},objects:[{binding:'lyrics',text:'older words'}]};
+ assert.equal(helpers.hwpNormalizeDualSlideSafely(valid,{themes:[{id:'hwp_dual_scripture_template',canvasObjects:[null]}]},1920,1080),valid);
+});
+test('actual startup template creation accepts a legacy theme without decor or canvas objects',()=>{
+ const a=html.indexOf('function T(){return{enabled:'),b=html.indexOf('function hwpBibleAbbreviation(',a);
+ const design=html.slice(a,b);
+ const actual=new Function('w','_e',design+';return {hwpEnsureDualScriptureTheme,hwpDefaultDualScriptureTheme}')( ()=> 'generated', (s,name,id,category)=>({id,name,category,background:s.background,canvasObjects:s.objects}));
+ const doc={themes:[{id:'theme_scripture',category:'scripture',lyricsBox:{x:100,y:200,width:1500,height:700},textStyle:{fontSize:52}}],defaultScriptureThemeId:'theme_scripture'};
+ const result=actual.hwpEnsureDualScriptureTheme(doc);
+ const theme=result.themes.find(t=>t.id==='hwp_dual_scripture_template');
+ assert.ok(theme);assert.equal(theme.canvasObjects.length,5);assert.ok(theme.canvasObjects.every(o=>o.textStyle.shadow&&o.textStyle.stroke&&o.stroke&&o.shadow));
+ assert.equal(actual.hwpEnsureDualScriptureTheme(result),result);
 });
