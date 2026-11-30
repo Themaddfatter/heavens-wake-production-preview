@@ -1831,18 +1831,15 @@ html.hwp-ios-standalone:has(.hwp-access-shell) #hwp-native-top{background:#fff!i
 .hwp-service-theme-editor .hwp-theme-swatch:not(.hwp-theme-drop-before):not(.hwp-theme-drop-after){
  box-shadow:inset 0 1px 0 rgba(255,255,255,.75),inset 0 -1px 0 rgba(0,0,0,.5),0 1px 2px rgba(0,0,0,.3);
 }
-.app input[type="color"]::-webkit-color-swatch{
+.app .hwp-theme-header-row input[type="color"]::-webkit-color-swatch{
  background-image:var(--hwp-metallic-swatch)!important;
  border:1px solid rgba(128,128,128,.65);border-radius:4px;
 }
-.app input[type="color"]::-moz-color-swatch{
+.app .hwp-theme-header-row input[type="color"]::-moz-color-swatch{
  background-image:var(--hwp-metallic-swatch)!important;
  border:1px solid rgba(128,128,128,.65);border-radius:4px;
 }
-.app :is(.hwp-mixer-swatch,.hwp-linked-swatch,.hwp-label-category-dot){
- background-image:var(--hwp-metallic-swatch)!important;
-}
-/* Shared color chooser, with a polished preview but unchanged saved RGB. */
+/* Header-only color chooser, with a polished preview but unchanged saved RGB. */
 .hwp-expanded-color-picker{
  position:fixed;z-index:2147483647;box-sizing:border-box;
  width:min(474px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;
@@ -1868,3 +1865,7 @@ html[data-hwp-appearance="light"] .hwp-expanded-color-picker{background:#fff;col
 .menu .hwp-context-color-choice{display:flex;align-items:center;gap:8px;width:100%;text-align:left}
 .menu .hwp-context-color-choice>span:first-child{flex:1}
 .hwp-context-color-swatch{display:inline-block;width:22px;height:17px;flex:none;border:1px solid #8888;border-radius:4px;background-image:var(--hwp-metallic-swatch)}
+
+/* Normal native color picker for presentation and slide context menus. */
+.menu .service-color-choice{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;cursor:pointer}
+.menu .service-color-choice input[type="color"]{width:32px;height:24px;flex:none;padding:2px;cursor:pointer}
