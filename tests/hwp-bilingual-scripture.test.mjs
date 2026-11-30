@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const source=html.slice(html.indexOf('function hwpBilingualSettings('),html.indexOf('function hwpBibleAbbreviation('));
 const ref=(r,v)=>(v.startsWith('RVR')?'Hechos':'Acts')+' '+r.chapter+':'+r.verses[0]+' - '+v;
-const helpers=new Function('formatScriptureRef','xt','Tt','Mt','St','Dt',source+';return {hwpBilingualVersions,hwpPrepareBilingualScripture,hwpBilingualSlide,hwpBilingualSettings}')(ref,v=>({file:false}),null,null,()=>true,async (v,b,c,f,l)=>Array.from({length:l-f+1},(_,i)=>({n:f+i,text:v+' text'})));
+const helpers=new Function('formatScriptureRef','xt','Tt','Mt','St','Dt',source+';return {hwpBilingualVersions,hwpPrepareBilingualScripture,hwpBilingualSlide,hwpBilingualSettings,hwpEnsureBilingualLayout}')(ref,v=>({file:false}),null,null,()=>true,async (v,b,c,f,l)=>Array.from({length:l-f+1},(_,i)=>({n:f+i,text:v+' text'})));
 const cfg={bilingualScripture:true,bilingualTopLanguage:'es',bilingualEnglishTranslation:'NIV',bilingualSpanishTranslation:'RVR1960'};
 test('preserves explicit edition and fills missing language, ordered according to settings',()=>{
  assert.deepEqual(helpers.hwpBilingualVersions(['KJV'],cfg),['RVR1960','KJV']);
@@ -16,11 +16,22 @@ test('missing edition is fetched, both texts and references share one slide',asy
  const a=await helpers.hwpPrepareBilingualScripture({book:'Acts',chapter:2,translation:'KJV',verses:[{n:38,text:'English words'}]},{bible:cfg});
  assert.deepEqual(a.translationSets.map(s=>s.translation),['RVR1960','KJV']);
  const slide=helpers.hwpBilingualSlide({scripture:{book:'Acts',chapter:2,verses:[38]},objects:[{binding:'lyrics'},{binding:'reference'}]},a.translationSets);
- assert.equal(slide.objects[0].text,'38  RVR1960 text\n\n38  English words');
- assert.equal(slide.objects[1].text,'Hechos 2:38 - RVR1960 | Acts 2:38 - KJV');
- assert.equal(slide.objects[0].scaleToFit,true);
+ const topRef=slide.objects.find(o=>o.binding==='reference'),top=slide.objects.find(o=>o.binding==='lyrics'),bottomRef=slide.objects.find(o=>o.binding==='hwpBilingualReference'),bottom=slide.objects.find(o=>o.binding==='hwpBilingualLyrics'),divider=slide.objects.find(o=>o.binding==='hwpBilingualDivider');
+ assert.equal(topRef.text,'Hechos 2:38 - RVR1960');assert.equal(top.text,'38  RVR1960 text');
+ assert.equal(bottomRef.text,'Acts 2:38 - KJV');assert.equal(bottom.text,'38  English words');
+ assert.ok(topRef.y+topRef.height<=top.y);assert.ok(top.y+top.height<divider.y);assert.ok(divider.y+divider.height<bottomRef.y);assert.ok(bottomRef.y+bottomRef.height<=bottom.y);
+ assert.equal(top.scaleToFit,true);assert.equal(bottom.scaleToFit,true);assert.ok(divider.opacity<.5);assert.ok(divider.width<top.width);
  assert.deepEqual(slide.scripture.translations,['RVR1960','KJV']);
 });
 test('all direct import paths connect to the new settings',()=>{
  for(const marker of ['HwpBilingualScriptureSettings,{bible:o.bible','bilingual?hwpBilingualSlide(slide,scriptureSets)','ready.push(await hwpPrepareBilingualScripture','const action=await hwpPrepareBilingualScripture','const selected=hwpBilingualVersions','hwpBilingualLookupTarget(target,before.state.doc.settings)'])assert.ok(html.includes(marker),marker);
+});
+
+test('existing combined bilingual slides upgrade once without changing the language order',()=>{
+ const legacy={id:'legacy',scripture:{book:'Acts',chapter:2,verses:[38],hwpBilingualParts:[{translation:'KJV',text:'38 English'},{translation:'RVR1909',text:'38 Spanish'}]},objects:[{id:'r',binding:'reference',x:100,y:40,width:1720,height:90,text:'combined reference',textStyle:{fontSize:42}},{id:'l',binding:'lyrics',x:100,y:150,width:1720,height:800,text:'combined text',textStyle:{fontSize:70}}]};
+ const updated=helpers.hwpEnsureBilingualLayout(legacy);
+ assert.equal(updated.objects.find(o=>o.binding==='reference').text,'Acts 2:38 - KJV');
+ assert.equal(updated.objects.find(o=>o.binding==='hwpBilingualReference').text,'Hechos 2:38 - RVR1909');
+ assert.equal(helpers.hwpEnsureBilingualLayout(updated),updated);
+ assert.equal(legacy.objects.length,2);
 });
