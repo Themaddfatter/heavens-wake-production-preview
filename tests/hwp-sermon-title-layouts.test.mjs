@@ -5,29 +5,29 @@ import vm from 'node:vm';
 const html=readFileSync('index.html','utf8'),start=html.indexOf('const HWP_SERMON_TITLE_THEME='),end=html.indexOf('function HwpSermonTitleButton',start);
 const ctx=vm.createContext({D:o=>o,E:o=>o,w:()=> 'id',structuredClone,_e:(slide,name,id,category)=>({id,name,category,background:slide.background,canvasObjects:slide.objects}),hwpVisibleServices:p=>p,Ee:p=>p});
 vm.runInContext(html.slice(start,end),ctx);
-test('separate editable title templates include four or five fields',()=>{
+test('only the editable bilingual title template remains',()=>{
  const themes=ctx.hwpEnsureSermonTitleThemes([]);
- assert.equal(themes.length,2);
- const [single,bilingual]=themes;
- assert.equal(single.id,'theme_hwp_sermon_title_single');assert.equal(single.canvasObjects.length,4);
+ assert.equal(themes.length,1);
+ const [bilingual]=themes;
+ assert.equal(ctx.hwpEnsureSermonTitleThemes([{id:'theme_hwp_sermon_title_single'},bilingual])[0],bilingual);
  assert.equal(bilingual.id,'theme_hwp_sermon_title');assert.equal(bilingual.canvasObjects.length,5);
  assert.equal(ctx.hwpEnsureSermonTitleThemes(themes),themes);
  assert.equal(ctx.hwpSermonTitleMode({hwpSermonTitleEn:'Faith',hwpSermonTitleEs:'Fe'}),'bilingual');
- assert.equal(ctx.hwpSermonTitleMode({hwpSermonTitleEn:'Faith'}),'single');
+ assert.equal(ctx.hwpSermonTitleMode({hwpSermonTitleEn:'Faith'}),'bilingual');
 });
 test('migration preserves custom layout and does not recreate intentionally deleted fields',()=>{
  const legacy={id:'theme_hwp_sermon_title',background:{type:'color',color:'#123456'},canvasObjects:[{id:'custom',binding:'hwpSermonTitleEs',x:987,textStyle:{fontSize:50}}]};
- const themes=ctx.hwpEnsureSermonTitleThemes([legacy]),b=themes[1];
+ const themes=ctx.hwpEnsureSermonTitleThemes([legacy]),b=themes[0];
  assert.equal(b.canvasObjects.length,5);assert.equal(b.canvasObjects.find(o=>o.id==='custom').x,987);assert.equal(b.background.color,'#123456');
- b.canvasObjects.pop();assert.equal(ctx.hwpEnsureSermonTitleThemes(themes)[1].canvasObjects.length,4);
+ b.canvasObjects.pop();assert.equal(ctx.hwpEnsureSermonTitleThemes(themes)[0].canvasObjects.length,4);
  const oldSingle={...legacy,canvasObjects:[{id:'original',binding:'hwpSermonTitle',x:333}]};
- const migrated=ctx.hwpEnsureSermonTitleThemes([oldSingle]);assert.equal(migrated[0].canvasObjects.find(o=>o.id==='original').x,333);
+ const migrated=ctx.hwpEnsureSermonTitleThemes([oldSingle]);assert.equal(migrated[0].id,'theme_hwp_sermon_title');assert.equal(migrated.length,1);
 });
-test('existing service title slides select the correct template independently',()=>{
+test('all existing service title slides select the bilingual template',()=>{
  const themes=ctx.hwpEnsureSermonTitleThemes([]),doc={themes,settings:{screens:{}},playlists:[{hwpScheduleId:'service'}],presentations:[{id:'title',hwpSermonTitleServiceId:'service',slides:[{id:'a',hwpSermonTitleData:{hwpSermonTitle:'Faith',hwpSermonTitleEn:'Faith'}},{id:'b',hwpSermonTitleData:{hwpSermonTitleEn:'Faith',hwpSermonTitleEs:'Fe'}}]}]};
  const slides=ctx.hwpRefreshSermonTitles(doc).presentations[0].slides;
- assert.equal(slides[0].themeId,themes[0].id);assert.equal(slides[0].objects.length,4);
- assert.equal(slides[1].themeId,themes[1].id);assert.equal(slides[1].objects.length,5);
+ assert.equal(slides[0].themeId,themes[0].id);assert.equal(slides[0].objects.length,5);
+ assert.equal(slides[1].themeId,themes[0].id);assert.equal(slides[1].objects.length,5);
  assert.equal(slides[1].objects.find(o=>o.binding==='hwpSermonTitleEs').text,'Fe');
 });
 
@@ -71,7 +71,7 @@ test('bilingual title combines scripture and series in Spanish-first order and k
  assert.equal(data.hwpSermonMainScriptureBilingual,'Hechos 2:38 RVR1909 | Acts 2:38 KJV');
  assert.equal(data.hwpSermonSeriesBilingual,'Esperanza | Hope');
  const previous={id:'theme_hwp_sermon_title',hwpSermonTitleLayoutVersion:2,canvasObjects:[{id:'en',binding:'hwpSermonMainScriptureEn',x:123},{id:'es',binding:'hwpSermonMainScriptureEs',x:456},{id:'speaker',binding:'hwpSermonSpeakerEs',x:456}]};
- const migrated=ctx.hwpEnsureSermonTitleThemes([previous])[1];
+ const migrated=ctx.hwpEnsureSermonTitleThemes([previous])[0];
  assert.deepEqual(Array.from(migrated.canvasObjects,o=>o.binding),['hwpSermonMainScriptureBilingual','hwpSermonSpeaker']);
  assert.equal(migrated.canvasObjects[0].x,123);
 });
@@ -86,4 +86,10 @@ test('editing the service sermon title persists as a sermon-specific override',(
  assert.equal(regenerated.slides[0].objects[0].x,200);
  assert.equal(regenerated.slides[1].objects[0].text,'Hope');
  assert.notEqual(themes[0].canvasObjects[0].text,'Edited Faith');
+});
+
+test('legacy single-language title override cannot reselect the retired template',()=>{
+ const themes=ctx.hwpEnsureSermonTitleThemes([]),doc={themes,settings:{screens:{}},playlists:[{hwpScheduleId:'service'}],presentations:[{id:'title',hwpSermonTitleServiceId:'service',hwpSermonTitleOverrides:{a:{themeId:'theme_hwp_sermon_title_single',objects:[{binding:'hwpSermonTitle',text:'Edited Faith'}]}},slides:[{id:'a',themeId:'theme_hwp_sermon_title_single',hwpSermonTitleData:{hwpSermonSourceLanguage:'en',hwpSermonTitleEn:'Faith',hwpSermonTitleEs:'Fe'}}]}]};
+ const slide=ctx.hwpRefreshSermonTitles(doc).presentations[0].slides[0];
+ assert.equal(slide.themeId,'theme_hwp_sermon_title');assert.equal(slide.objects.find(o=>o.binding==='hwpSermonTitleEn').text,'Edited Faith');assert.equal(slide.objects.find(o=>o.binding==='hwpSermonTitleEs').text,'Fe');
 });

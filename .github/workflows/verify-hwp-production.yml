@@ -121,7 +121,7 @@ jobs:
               && grep -Fq '.hwp-medley-frame' "$RUNNER_TEMP/hwp-access.css" \
               && grep -Fq 'hwpPresentationView' "$RUNNER_TEMP/hwp-home.html" \
               && grep -Fq 'function HwpAccessGate' "$RUNNER_TEMP/hwp-home.html" \
-                            && grep -Fq 'name="hwp-bilingual-scripture-release" content="same-slide-v5-startup-tdz-fixed"' "$RUNNER_TEMP/hwp-home.html" \
+                            && grep -Fq 'name="hwp-bilingual-scripture-release" content="same-slide-v6-bilingual-title-only"' "$RUNNER_TEMP/hwp-home.html" \
               && grep -Fq 'function HwpBibleInlineTranslationPicker' "$RUNNER_TEMP/hwp-home.html" \
               && grep -Fq 'Number of Bible translations' "$RUNNER_TEMP/hwp-home.html" \
               && grep -Fq 'function hwpBibleDisplaySlide' "$RUNNER_TEMP/hwp-home.html" \
