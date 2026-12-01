@@ -38,7 +38,7 @@ function styleColor(n,theme,fallback){if(!n)return fallback;const a=children(n)[
 function themeOf(root){const scheme=desc(root,'clrScheme')[0],colors={};for(const c of children(scheme)){let a=children(c)[0],v=attr(a,'val')||attr(a,'lastClr');if(/^[0-9a-f]{6}$/i.test(v))colors[c.localName]=v}for(const [a,b] of Object.entries({bg1:'lt1',bg2:'lt2',tx1:'dk1',tx2:'dk2'}))colors[a]=colors[b];return {colors,major:attr(child(desc(root,'majorFont')[0],'latin'),'typeface','Arial'),minor:attr(child(desc(root,'minorFont')[0],'latin'),'typeface','Arial')}}
 function shapeStyle(p,theme,k,base={}){
  if(!p)return base;let font=attr(child(p,'latin'),'typeface');if(font.startsWith('+mj'))font=theme.major;if(font.startsWith('+mn'))font=theme.minor;
- const o={...base};if(font)o.fontFamily=font;if(p.hasAttribute('sz'))o.fontSize=num(p,'sz')*k/7200;
+ const o={...base};if(font)o.fontFamily=font;if(p.hasAttribute('sz'))o.fontSize=num(p,'sz')*k/100;
  if(p.hasAttribute('b'))o.fontWeight=attr(p,'b')==='1'?700:400;if(p.hasAttribute('i'))o.italic=attr(p,'i')==='1';if(p.hasAttribute('u'))o.underline=attr(p,'u')!=='none';if(p.hasAttribute('strike'))o.strikethrough=attr(p,'strike')!=='noStrike';
  const color=styleColor(child(p,'solidFill'),theme,null);if(color)o.color=color;return o;
 }
