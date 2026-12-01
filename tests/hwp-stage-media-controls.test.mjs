@@ -561,7 +561,7 @@ test('Full stage layout migrates previously hardcoded elements into editable lay
  assert.ok(editor.includes('editorPreview:true,previewMessage'));
  assert.ok(editor.includes('hwpStageEditorSnapshot(state,selectedSlide)'));
  assert.ok(html.includes('editorTextOutput:key,stageSlideContent:false,selectedObjectIds:[]'));
- assert.ok(html.includes('hwpTextOutput(e)===`stage`&&!i.stageSlideContent?M.jsx(Lr,{selectedSlide:true})'));
+ assert.ok(html.includes('hwpTextOutput(e)===`stage`&&!i.stageSlideContent?M.jsx(Lr,{selectedSlide:true,key:hwpSelectedProfile(e,\'stage\')?.id||\'stage\'})'));
  assert.ok(html.includes('!e.stageLayout&&(0,M.jsxs)(`header`'));
 });
 
