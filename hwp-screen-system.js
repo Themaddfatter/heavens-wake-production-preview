@@ -138,7 +138,7 @@ function openLocalAudience(){
 }
 function signalStageClosed(){try{const bus=new BroadcastChannel('vesper-show-v1');bus.postMessage({type:'hwp-stage-close'});bus.close()}catch{}}
 function openStageOutput(d){
- const b=d.bounds,url=new URL(location.href);url.searchParams.set('display','stage');url.searchParams.delete('nativeOutput');url.hash='';
+ const b=d.bounds,url=new URL(location.href);url.searchParams.set('display','stage');url.searchParams.set('screenId',d.id);url.searchParams.delete('nativeOutput');url.hash='';
  const win=window.open('about:blank','hwp-output-'+d.id.replace(/[^a-z0-9]/gi,'_'),'popup=yes,left='+b.x+',top='+b.y+',width='+b.width+',height='+b.height);
  if(!win){enabled.stage=false;signalStageClosed();notify();return null}
  try{win.moveTo(b.x,b.y);win.resizeTo(b.width,b.height)}catch{}
@@ -149,7 +149,7 @@ function openStageOutput(d){
 }
 function openOutput(d){
  if(d.role==='stage')return openStageOutput(d);
- const url=new URL(location.href);url.searchParams.set('display',d.role);url.searchParams.delete('nativeOutput');url.hash='';
+ const url=new URL(location.href);url.searchParams.set('display',d.role);url.searchParams.set('screenId',d.id);url.searchParams.delete('nativeOutput');url.hash='';
  const b=d.bounds,initial=b,features='popup=yes,left='+initial.x+',top='+initial.y+',width='+initial.width+',height='+initial.height;
  const win=window.open(d.role==='audience'?'about:blank':url.href,'hwp-output-'+d.id.replace(/[^a-z0-9]/gi,'_'),features);
  if(!win){if(d.role==='audience')audienceFailure('The browser blocked the Audience popup.');return null;}
