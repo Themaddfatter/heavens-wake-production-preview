@@ -109,3 +109,18 @@ test('reusable Library title is linked and the button targets it without a publi
  assert.equal(ctx.hwpSermonTitleButtonTarget(next,null).slideId,source.slides[0].id);
  assert.equal(ctx.hwpSermonTitleButtonTarget(next,{items:[]}).presentationId,source.id);
 });
+
+test('restore missing Spanish title in the saved template, linked Library slide and published override without changing existing boxes',()=>{
+ const themes=ctx.hwpEnsureSermonTitleThemes([]),initial=ctx.hwpRefreshSermonTitles({themes,settings:{screens:{}},presentations:[],playlists:[]});
+ const source=ctx.hwpLinkedSermonTitleSource(initial),slide=source.slides[0],spanish=slide.objects.find(o=>o.binding==='hwpSermonTitleEs'),english=slide.objects.find(o=>o.binding==='hwpSermonTitleEn');
+ const remaining=slide.objects.filter(o=>o!==spanish).map(o=>o===english?{...o,x:999,text:'Custom English'}:o);
+ const title={id:'published',category:'sermon-title',hwpSermonTitleServiceId:'service',slides:[{id:'p',themeId:'theme_hwp_sermon_title',hwpSermonTitleData:{hwpSermonTitleEn:'Faith',hwpSermonTitleEs:'Fe'}}],hwpSermonTitleOverrides:{p:{themeId:'theme_hwp_sermon_title',objects:remaining,background:slide.background}}};
+ const next=ctx.hwpRefreshSermonTitles({...initial,playlists:[{hwpScheduleId:'service'}],presentations:[{...source,slides:[{...slide,objects:remaining}]},title]});
+ const repaired=ctx.hwpLinkedSermonTitleSource(next).slides[0].objects;
+ assert.equal(repaired.filter(o=>o.binding==='hwpSermonTitleEs').length,1);
+ assert.equal(repaired.find(o=>o.binding==='hwpSermonTitleEn').x,999);
+ assert.equal(repaired.find(o=>o.binding==='hwpSermonTitleEn').text,'Custom English');
+ const published=next.presentations.find(p=>p.id==='published').slides[0];
+ assert.equal(published.objects.find(o=>o.binding==='hwpSermonTitleEs').text,'Fe');
+ assert.equal(published.objects.find(o=>o.binding==='hwpSermonTitleEn').text,'Custom English');
+});

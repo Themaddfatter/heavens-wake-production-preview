@@ -323,3 +323,15 @@ test("text translation preserves line breaks, requests correct direction and rej
  assert.deepEqual(calls,[["First","en|es"],["Second","en|es"]]);
  fail=true;await assert.rejects(()=>translate("First","es"),/Translation unavailable/);
 });
+
+test('slide context menus remove take, color and add-to-medley actions and gate paste on the matching clipboard',()=>{
+ const start=html.indexOf('function HwpSlideBatchOptions('),end=html.indexOf('function hwpScriptureLayoutMode(',start);
+ const slide=html.slice(start,end);
+ for(const label of ['Background color','Font color','Reset colors','Add to medley'])assert.ok(!slide.includes(label));
+ assert.ok(slide.includes('removeOnly:true'));
+ assert.ok(!html.includes('Take slide'));
+ assert.ok(html.includes('label:"Paste slide",disabled:!hwpSlideClipboard?.length'));
+ assert.ok(html.includes('label:`Paste slide`,disabled:!hwpSlideClipboard?.length'));
+ assert.ok(html.includes('label:`Paste presentation`,disabled:!hwpPresentationClipboard?.length'));
+ assert.ok(html.includes('onClick:disabled?undefined:r'));
+});
