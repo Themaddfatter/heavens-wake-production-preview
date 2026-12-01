@@ -124,3 +124,12 @@ test('restore missing Spanish title in the saved template, linked Library slide 
  assert.equal(published.objects.find(o=>o.binding==='hwpSermonTitleEs').text,'Fe');
  assert.equal(published.objects.find(o=>o.binding==='hwpSermonTitleEn').text,'Custom English');
 });
+
+test('Spanish title is restored on every Library title slide and visible even without a published translation',()=>{
+ const themes=ctx.hwpEnsureSermonTitleThemes([]),english=themes[0].canvasObjects.find(o=>o.binding==='hwpSermonTitleEn'),spanish=themes[0].canvasObjects.find(o=>o.binding==='hwpSermonTitleEs');
+ const p={id:'other-title',name:'Sermon Title',category:'other',width:1920,height:1080,slides:[{id:'one',objects:[english,{...spanish,hidden:true,text:''}]},{id:'two',objects:[english]}]};
+ const doc={themes,settings:{screens:{},general:{sermonTitlePresentationId:null}},presentations:[p],playlists:[]};
+ const next=ctx.hwpRefreshSermonTitles(doc);
+ for(const slide of next.presentations[0].slides){assert.equal(slide.objects.filter(o=>o.binding==='hwpSermonTitleEs').length,1);assert.equal(slide.objects.find(o=>o.binding==='hwpSermonTitleEs').hidden,false)}
+ assert.ok(html.includes('hwp-empty-title-box'));assert.ok(html.includes('Título del sermón'));
+});
