@@ -150,3 +150,16 @@ test('legacy service Sermon Title with English placeholder and empty Spanish box
  assert.equal(repaired.presentations[0].slides[0].objects.find(o=>o.binding==='hwpSermonTitleEs').text,'Sermon Title — Spanish');
  assert.equal(ctx.hwpRefreshSermonTitles(repaired),repaired);
 });
+
+test('invisible or overlapping Spanish title placeholder gets visible separate geometry',()=>{
+ const themes=ctx.hwpEnsureSermonTitleThemes([]),objects=themes[0].canvasObjects;
+ const english=objects.find(o=>o.binding==='hwpSermonTitleEn'),spanish=objects.find(o=>o.binding==='hwpSermonTitleEs');
+ const broken={...spanish,x:english.x,y:english.y,width:english.width,height:english.height,opacity:0,textStyle:{...spanish.textStyle,color:'#000000'}};
+ const repaired=ctx.hwpRepairUnpublishedTitleSlide({id:'broken',objects:[english,broken]},null,1920,1080);
+ const es=repaired.objects.find(o=>o.binding==='hwpSermonTitleEs');assert.equal(es.opacity,1);assert.ok(es.y>=english.y+english.height);assert.equal(es.text,'Sermon Title — Spanish');assert.notEqual(es.textStyle.color,'#000000');
+});
+test('background-only bookmark removal, header exit and presentation menu cleanup',()=>{
+ assert.ok(html.includes('if(presentationId==="pres_background")return null'));
+ assert.ok(html.includes('function goHeader(id){const leaving=e.session.activePresentationId===ge'));
+ assert.ok(!html.includes('label:`Open slides`'));
+});
