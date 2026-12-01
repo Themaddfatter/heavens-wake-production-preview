@@ -29,12 +29,13 @@ test('right-click color menus open the expanded palette with a direct callback',
  assert.ok(html.includes('options.onChoose(color.toLowerCase())'));
  assert.ok(html.includes('onChange:color=>styleSelected({bgColor:color},o.header||o.boundary?"push":"coalesce")'));
  assert.ok(html.includes('onChange:color=>styleSelected({fontColor:color},o.header||o.boundary?"push":"coalesce")'));
- assert.ok(html.includes('onChange:color=>style({bgColor:color})'));
+ const slides=html.slice(html.indexOf('function HwpSlideBatchOptions('),html.indexOf('function hwpScriptureLayoutMode('));
+ assert.ok(!slides.includes('HwpContextColorChoice'));
  assert.ok(html.includes('onContextMenu:event=>hwpOpenServiceRowContext(event,item.id)'));
  assert.ok(html.includes('onContextMenu:event=>hwpOpenServiceRowContext(event,selectedHeader.id)'));
 });
 
-test('only headers open the metallic picker; presentations and slides keep native color inputs',()=>{
+test('only headers open the metallic picker; presentations keep native color inputs',()=>{
  const start=html.indexOf('function HwpContextColorChoice('),end=html.indexOf('function hwpOpenServiceRowContext(',start);
  const M={jsx:(tag,props)=>({tag,props}),jsxs:(tag,props)=>({tag,props})};
  const calls=[],win={hwpOpenContextColorPalette:(target,options)=>calls.push({target,options})};
