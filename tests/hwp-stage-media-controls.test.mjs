@@ -780,3 +780,14 @@ test('Quick Edit exposes per-box translation on inactive and active text targets
  assert.ok(quick.includes("type:'hwp-quick-slide-text'"));
  assert.ok(html.includes("type:'hwp-translate-editor-object'"));
 });
+
+test('text boxes default to zero internal margins and render configurable independent margins',()=>{
+ const start=html.indexOf('function hwpTextBoxPadding('),end=html.indexOf('function Jn(',start);
+ const padding=new Function(html.slice(start,end)+';return hwpTextBoxPadding')();
+ assert.equal(padding({}),'0px 0px 0px 0px');
+ assert.equal(padding({marginTop:12,marginRight:25,marginBottom:8,marginLeft:3}),'12px 25px 8px 3px');
+ assert.equal(padding({marginTop:-4,marginRight:Infinity}),'0px 0px 0px 0px');
+ assert.equal(html.split('padding:hwpTextBoxPadding(e.textStyle)').length-1,2);
+ assert.ok(!html.includes('padding:"0.35em 0.55em"'));
+ assert.ok(html.includes('Text box margins'));assert.ok(html.includes('Reset margins'));
+});
