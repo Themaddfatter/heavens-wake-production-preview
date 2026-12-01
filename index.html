@@ -2155,8 +2155,7 @@ function HwpSlideBatchOptions({state,chosen,dispatch,onClose}){
  h(HwpContextColorChoice,{label:"Background color",value:first.bgColor||"#2f7edb",onChange:color=>style({bgColor:color}),onClose}),
  h(HwpContextColorChoice,{label:"Font color",value:first.fontColor||"#ffffff",onChange:color=>style({fontColor:color}),onClose}),
  h(xr,{label:"Reset colors",onClick:()=>{style({bgColor:null,fontColor:null});onClose()}}),
- rows.length>0&&h(HwpContextMedleyMenu,{state,playlist,ids:rows.map(row=>row.id),dispatch,onClose}),
- rows.length>0&&h(xr,{label:"Remove from service (presentations)",onClick:()=>{if(!window.confirm("Remove the "+rows.length+" presentation(s) containing the selected slides from this service?"))return;hwpBatch(dispatch,rows.map(row=>({type:"remove-playlist-item",playlistId:playlist.id,itemId:row.id})));onClose()}})
+ rows.length>0&&h(HwpContextMedleyMenu,{state,playlist,ids:rows.map(row=>row.id),dispatch,onClose})
  ]});
 }
 
