@@ -4,6 +4,14 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const html=readFileSync('index.html','utf8'),start=html.indexOf('const HWP_SERMON_TITLE_THEME='),end=html.indexOf('function HwpSermonTitleButton',start);
 const ctx=vm.createContext({D:o=>o,E:o=>o,w:()=> 'id',structuredClone,_e:(slide,name,id,category)=>({id,name,category,background:slide.background,canvasObjects:slide.objects}),hwpVisibleServices:p=>p,Ee:p=>p});
+// Load the real label projection and Library predicate used by the new reusable title source.
+// The registry boundary supplies the configured Title label, as it does in the application.
+ctx.hwpRegisteredLabel=(doc,name,kind)=>{assert.equal(name,'Title');assert.equal(kind,'normal');return {id:'title-label',name:'Title',color:'#d0a040'}};
+for(const name of ['hwpLabelFields','hwpIsLibraryPresentation']){
+ const begin=html.indexOf('function '+name+'('),finish=html.indexOf('\n',begin);
+ vm.runInContext(html.slice(begin,finish),ctx);
+}
+ctx.Ce=p=>p.slides.map((slide,index)=>({slide,index}));
 vm.runInContext(html.slice(start,end),ctx);
 test('only the editable bilingual title template remains',()=>{
  const themes=ctx.hwpEnsureSermonTitleThemes([]);
@@ -92,4 +100,12 @@ test('legacy single-language title override cannot reselect the retired template
  const themes=ctx.hwpEnsureSermonTitleThemes([]),doc={themes,settings:{screens:{}},playlists:[{hwpScheduleId:'service'}],presentations:[{id:'title',hwpSermonTitleServiceId:'service',hwpSermonTitleOverrides:{a:{themeId:'theme_hwp_sermon_title_single',objects:[{binding:'hwpSermonTitle',text:'Edited Faith'}]}},slides:[{id:'a',themeId:'theme_hwp_sermon_title_single',hwpSermonTitleData:{hwpSermonSourceLanguage:'en',hwpSermonTitleEn:'Faith',hwpSermonTitleEs:'Fe'}}]}]};
  const slide=ctx.hwpRefreshSermonTitles(doc).presentations[0].slides[0];
  assert.equal(slide.themeId,'theme_hwp_sermon_title');assert.equal(slide.objects.find(o=>o.binding==='hwpSermonTitleEn').text,'Edited Faith');assert.equal(slide.objects.find(o=>o.binding==='hwpSermonTitleEs').text,'Fe');
+});
+
+test('reusable Library title is linked and the button targets it without a published sermon',()=>{
+ const themes=ctx.hwpEnsureSermonTitleThemes([]),doc={themes,settings:{screens:{}},presentations:[],playlists:[]};
+ const next=ctx.hwpRefreshSermonTitles(doc),source=ctx.hwpLinkedSermonTitleSource(next);
+ assert.equal(source.name,'Sermon Title');assert.equal(source.groups[0].labelId,'title-label');
+ assert.equal(ctx.hwpSermonTitleButtonTarget(next,null).slideId,source.slides[0].id);
+ assert.equal(ctx.hwpSermonTitleButtonTarget(next,{items:[]}).presentationId,source.id);
 });
