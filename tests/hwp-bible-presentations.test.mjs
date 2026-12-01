@@ -260,7 +260,7 @@ test("multi-select context actions preserve selected targets and batch undo",()=
 test("right-click presentation and slide menus resolve and render the same medley component",()=>{
  const start=html.indexOf("function hwpBatch("),end=html.indexOf("function qt(e,t){switch(t.type)",start);
  const M={jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props}),Fragment:"fragment"};
- const scope=createContext({M,xr:"item",br:"submenu",hwpServiceCanMedley:(p,a,b)=>a!==b,hwpIsMedleyMember:()=>true,hwpActiveService:playlists=>playlists[0],window:{confirm:()=>true}});
+ const scope=createContext({M,N:()=>({toast:()=>{}}),xr:"item",br:"submenu",hwpServiceCanMedley:(p,a,b)=>a!==b,hwpIsMedleyMember:()=>true,hwpActiveService:playlists=>playlists[0],window:{confirm:()=>true}});
  runInContext(html.slice(start,end),scope);
  assert.equal(typeof scope.HwpContextMedleyMenu,"function");
  assert.ok(html.includes("(0,M.jsx)(HwpContextMedleyMenu,{state:e,playlist:i"));
@@ -276,6 +276,8 @@ test("right-click presentation and slide menus resolve and render the same medle
  assert.equal(closed,true);
  const slide=scope.HwpSlideBatchOptions({...props,chosen:[{presentationId:"p",slide:{id:"s"}}]});
  assert.ok(slide.props.children.some(x=>x?.type===scope.HwpContextMedleyMenu));
+ const translate=slide.props.children.find(x=>x?.props?.label==="Translate to");
+ assert.deepEqual(Array.from(translate.props.children,x=>x.props.label),["English","Spanish"]);
 });
 
 
@@ -291,4 +293,33 @@ test("existing HWS multi-translation presentations use the same ordered abbrevia
  assert.equal(vm.hwpScriptureEditionSummary({...original,category:"song"}).translation,"MUL");
  assert.equal(vm.hwpScriptureEditionSummary({...original,slides:[{}]}).translation,"MUL");
  assert.ok(html.includes("t=hwpScriptureEditionSummary(t)"));
+});
+
+
+test("whole-slide translation submits one batch only after every text box succeeds",async()=>{
+ const begin=html.indexOf("async function hwpTranslateChosenSlides("),end=html.indexOf("function HwpSlideBatchOptions(",begin);
+ const commands=[],messages=[],seen=[];
+ let fail=false;
+ const {translate}=new Function("hwpTranslateWords","hwpBatch","Ft",html.slice(begin,end)+";return {translate:hwpTranslateChosenSlides}")(
+  async (text,lang)=>{seen.push([text,lang]);if(fail&&text==="Second")throw Error("Provider unavailable");return "ES "+text},
+  (dispatch,actions)=>dispatch(actions),
+  async (edition)=>"Bible "+edition);
+ const chosen=[{presentationId:"p",slide:{id:"s",objects:[{id:"a",kind:"text",text:"First"},{id:"b",kind:"text",text:"Second"},{id:"c",kind:"rect",text:"unchanged"}]}}];
+ await translate(chosen,{doc:{settings:{}}},a=>commands.push(a),m=>messages.push(m),"es");
+ assert.equal(commands.length,1);assert.equal(commands[0][0].changes.length,2);
+ assert.deepEqual(commands[0][0].changes[0],{id:"a",text:"ES First",expected:"First"});
+ assert.deepEqual(seen,[["First","es"],["Second","es"]]);
+ fail=true;await translate(chosen,{doc:{settings:{}}},a=>commands.push(a),m=>messages.push(m),"es");
+ assert.equal(commands.length,1);assert.equal(messages.at(-1),"Provider unavailable");
+});
+test("text translation preserves line breaks, requests correct direction and rejects provider failure",async()=>{
+ const begin=html.indexOf("async function hwpTranslateWords("),end=html.indexOf("function hwpTextTranslationSubmenu(",begin);
+ const calls=[];
+ let fail=false;
+ const translate=new Function("globalThis","fetch","document",html.slice(begin,end)+";return hwpTranslateWords")(
+  {},async url=>{const q=new URL(url);calls.push([q.searchParams.get("q"),q.searchParams.get("langpair")]);return {ok:!fail,json:async()=>({responseStatus:fail?500:200,responseData:{translatedText:"Translated "+q.searchParams.get("q")}})}},
+  {createElement:()=>({set innerHTML(s){this.value=s}})});
+ assert.equal(await translate("First\n\nSecond","es"),"Translated First\n\nTranslated Second");
+ assert.deepEqual(calls,[["First","en|es"],["Second","en|es"]]);
+ fail=true;await assert.rejects(()=>translate("First","es"),/Translation unavailable/);
 });

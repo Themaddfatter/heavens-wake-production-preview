@@ -725,7 +725,7 @@ test('Text inspector formats a selected range without modifying the rest of the 
  assert.equal(all.runs[1].hwpStyle.fontSize,undefined);assert.equal(all.runs[1].bold,undefined);assert.equal(all.runs[1].hwpStyle.color,'#f00');
  assert.equal(rangePatch(object,{start:4,end:4},{color:'#000'}),null);
  assert.ok(html.includes('hwpSelectionForObject(object)'));assert.ok(html.includes('hwpTextDomRange(el,hwpSavedTextSelection)'));
- assert.ok(html.includes('textMenu.current?.();hwpClearTextSelection()},onContextMenu:'));assert.ok(html.includes('textMenu.current=hwpOpenEditorTextMenu(event,i.current,commit,notify)},onInput:'));assert.ok(html.includes('if(un())e.preventDefault();return}textMenu.current?.();hwpClearTextSelection()'));assert.ok(html.includes('hwpRunEffects(e,effectId)'));
+ assert.ok(html.includes('textMenu.current?.();hwpClearTextSelection()},onContextMenu:'));assert.ok(html.includes('textMenu.current=hwpOpenEditorTextMenu(event,i.current,commit,notify,async lang=>'));assert.ok(html.includes('hwpTextTranslationSubmenu(menu,translate,close)'));assert.ok(html.includes('if(un())e.preventDefault();return}textMenu.current?.();hwpClearTextSelection()'));assert.ok(html.includes('hwpRunEffects(e,effectId)'));
  assert.ok(css.includes('::highlight(hwp-editor-selection)'));
 });
 
@@ -769,3 +769,14 @@ test('Right-click Edit opens the exact song and slide even when a different pres
  assert.ok(html.includes('type:"hwp-open-editor-slide",presentationId:presentation.id,slideId'));
 });
 
+
+test('Quick Edit exposes per-box translation on inactive and active text targets and saves only on Save',()=>{
+ const begin=html.indexOf('function HwpQuickCanvasText('),end=html.indexOf('function gr()',begin);
+ const quick=html.slice(begin,end);
+ assert.ok(quick.includes('onContextMenu:ev=>hwpOpenBoxTranslationMenu(ev,onTranslate)'));
+ assert.ok(quick.includes('onContextMenu:ev=>hwpOpenBoxTranslationMenu(ev,lang=>translateBox(o.id,lang))'));
+ assert.ok(quick.includes('setDraft(prev=>({...prev,[id]:text}))'));
+ assert.ok(quick.includes('if(pending.current.size)'));
+ assert.ok(quick.includes("type:'hwp-quick-slide-text'"));
+ assert.ok(html.includes("type:'hwp-translate-editor-object'"));
+});
