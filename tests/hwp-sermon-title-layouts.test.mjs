@@ -46,7 +46,7 @@ test('both template entry points expose the same title layouts and edit action',
  assert.ok(panel.includes('M.jsx(HwpSermonTitleTemplateSection'));
  assert.ok(settings.includes('M.jsx(HwpSermonTitleTemplateSection'));
  assert.ok(settings.includes('hwpOpenSermonTitleTemplate(n,theme,e,\"settings\")'));
- assert.ok(html.includes('name="hwp-release" content="hwp-bilingual-title-single-view-v1"'));
+ assert.ok(html.includes('name="hwp-release" content="hwp-sermon-title-spanish-restoration-v3"'));
  const notice=readFileSync('hwp-update-notice.js','utf8');
  assert.ok(notice.includes('loadedRelease!==publishedRelease'));
 });
@@ -132,4 +132,21 @@ test('Spanish title is restored on every Library title slide and visible even wi
  const next=ctx.hwpRefreshSermonTitles(doc);
  for(const slide of next.presentations[0].slides){assert.equal(slide.objects.filter(o=>o.binding==='hwpSermonTitleEs').length,1);assert.equal(slide.objects.find(o=>o.binding==='hwpSermonTitleEs').hidden,false)}
  assert.ok(html.includes('hwp-empty-title-box'));assert.ok(html.includes('Título del sermón'));
+});
+
+test('legacy service Sermon Title with English placeholder and empty Spanish box restores actual visible Spanish text',()=>{
+ const themes=ctx.hwpEnsureSermonTitleThemes([]),english=themes[0].canvasObjects.find(o=>o.binding==='hwpSermonTitleEn'),spanish=themes[0].canvasObjects.find(o=>o.binding==='hwpSermonTitleEs'),speaker=themes[0].canvasObjects.find(o=>o.binding==='hwpSermonSpeaker');
+ const service={id:'test',items:[{presentationId:'old-title',hwpScheduleSync:'sermon-title'}]};
+ const p={id:'old-title',name:'Sermon Title',category:'sermon-title',width:1920,height:1080,slides:[{id:'old-slide',objects:[english,{...spanish,text:'',runs:[]},speaker]}]};
+ const initial={themes,settings:{screens:{},general:{sermonTitlePresentationId:null}},playlists:[service],presentations:[p]};
+ const next=ctx.hwpRefreshSermonTitles(initial);
+ const objects=next.presentations[0].slides[0].objects;
+ assert.equal(objects.find(o=>o.binding==='hwpSermonTitleEs').text,'Sermon Title — Spanish');
+ assert.equal(objects.find(o=>o.binding==='hwpSermonTitleEn').text,'Sermon Title — English');
+ assert.equal(objects.find(o=>o.binding==='hwpSermonSpeaker').text,'Speaker Name');
+ assert.equal(objects.length,3);
+ const missing={...p,slides:[{...p.slides[0],objects:[english,speaker]}]};
+ const repaired=ctx.hwpRefreshSermonTitles({...initial,presentations:[missing]});
+ assert.equal(repaired.presentations[0].slides[0].objects.find(o=>o.binding==='hwpSermonTitleEs').text,'Sermon Title — Spanish');
+ assert.equal(ctx.hwpRefreshSermonTitles(repaired),repaired);
 });
