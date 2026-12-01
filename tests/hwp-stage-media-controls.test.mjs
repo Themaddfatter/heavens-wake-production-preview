@@ -145,7 +145,7 @@ test('Sync issue opens diagnostic details and a working retry action',()=>{
  assert.ok(html.includes('window.hwpCloudLastError=detail;'));
  assert.ok(html.includes('emit("syncing");if(!engine.current)bootCloud();else void load()'));
  assert.ok(css.includes('.hwp-cloud-panel-backdrop'));
- assert.ok(html.includes('name="hwp-release" content="hwp-bilingual-title-single-view-v1"'));
+ assert.ok(html.includes('name="hwp-release" content="hwp-sermon-title-spanish-restoration-v3"'));
 });
 
 test('deleted media stays deleted and stale backups cannot auto-resurrect images',()=>{
@@ -161,7 +161,7 @@ test('deleted media stays deleted and stale backups cannot auto-resurrect images
  assert.ok(agent.includes('hwpMergeScheduleWorkspace(previous,current.doc,remoteDoc)'));
  assert.ok(agent.includes('if(!merged)'));
  assert.ok(agent.includes('else emit("syncing");'));
- assert.ok(html.includes('name="hwp-release" content="hwp-bilingual-title-single-view-v1"'));
+ assert.ok(html.includes('name="hwp-release" content="hwp-sermon-title-spanish-restoration-v3"'));
 });
 
 test('production dynamically loads versioned media-safety modules',()=>{
