@@ -28,15 +28,23 @@ on:
 # Do not call deploy-pages, configure-pages or upload-pages-artifact here.
 permissions:
   contents: read
+  statuses: write
 
 jobs:
   verify-hwp:
     name: Test HWP source and verify live Bible release
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, hwp-wsl]
     timeout-minutes: 12
     steps:
       - name: Check out HWP source
         uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
 
       - name: Generate official opaque white HWP icons
         run: |
@@ -213,3 +221,18 @@ jobs:
             sleep 8
           done
           exit 1
+      - name: Report exact live HWP verification
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_JOB_STATUS: ${{ job.status }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          state=failure
+          description="HWP source or production verification failed"
+          if [ "$RELEASE_JOB_STATUS" = success ]; then
+            state=success
+            description="Exact current HWP source and production assets verified"
+          fi
+          node -e 'console.log(JSON.stringify({state:process.argv[1],description:process.argv[2],context:"hwp/pages-live",target_url:process.env.GITHUB_SERVER_URL+"/"+process.env.GITHUB_REPOSITORY+"/actions/runs/"+process.env.GITHUB_RUN_ID}))' "$state" "$description" | curl --fail-with-body --silent --show-error --retry 3 -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -H "Content-Type: application/json" --data-binary @- "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA"
