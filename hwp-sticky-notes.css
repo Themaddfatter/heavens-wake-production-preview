@@ -1,0 +1,37 @@
+.zion-sticky-layer{position:fixed;inset:0;z-index:1600;pointer-events:none}
+.zion-sticky-layer .zion-sticky-note{position:fixed;width:min(270px,calc(100vw - 12px));height:230px;display:flex;flex-direction:column;box-shadow:0 8px 26px #091e2a4d;border:1px solid #1d27301c;border-radius:6px;overflow:hidden;pointer-events:auto}
+.zion-sticky-grip{height:36px;flex:none;display:flex;align-items:center;justify-content:space-between;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;padding:3px 6px;border-bottom:1px solid #00000018}
+.zion-sticky-grip:active{cursor:grabbing}
+.zion-sticky-grip button{border:0;background:transparent;color:inherit;min-width:30px;height:28px;display:grid;place-items:center;border-radius:5px}
+.zion-sticky-grip button:hover{background:#00000012}
+.zion-sticky-grip button:nth-child(2){font-size:25px;font-weight:900;line-height:1}
+.zion-sticky-note textarea{flex:1;min-height:0;width:100%;padding:9px 12px;resize:none;outline:none;background:transparent;border:0;font-family:inherit;line-height:1.4;overflow-y:auto;overflow-x:hidden}
+.zion-sticky-note textarea::placeholder{color:inherit;opacity:.5}
+.zion-sticky-palette{display:grid;gap:10px;padding:9px;background:#f7f8f9;color:#131922;font-size:12px;border-bottom:1px solid #bbc4cc}
+.zion-sticky-colors{display:flex;flex-wrap:wrap;gap:5px}
+.zion-sticky-colors button{display:grid;place-items:center;width:24px;height:24px;border:1px solid #74808c;border-radius:5px;color:#111827;padding:0}
+.zion-sticky-colors button.selected{outline:2px solid #155a8b;outline-offset:1px}
+.zion-sticky-options{display:flex;gap:8px;flex-wrap:wrap}
+.zion-sticky-options label{display:flex;align-items:center;gap:5px;font-weight:650}
+.zion-sticky-options select{background:#fff;color:#111827;border:1px solid #b9c3cb;border-radius:4px;padding:4px;max-width:94px}
+.zion-sticky-modal-backdrop{position:fixed;inset:0;pointer-events:auto;display:grid;place-items:center;background:#0616217a}
+.zion-sticky-settings{width:min(330px,calc(100vw - 20px));max-height:90dvh;overflow:auto;display:grid;gap:8px;padding:15px;background:var(--card,#fff);color:var(--ink,#222);border:1px solid var(--line,#ddd);border-radius:14px;box-shadow:0 16px 48px #06131f5e}
+.zion-sticky-settings header{display:flex;align-items:center;justify-content:space-between}
+.zion-sticky-settings button{display:flex;align-items:center;gap:8px;padding:9px;border:1px solid var(--line,#ddd);background:transparent;color:inherit;border-radius:7px;min-height:38px;text-align:left}
+.zion-sticky-settings .zion-sticky-colors button{min-height:24px;padding:0}
+.zion-sticky-settings .zion-sticky-palette{border-radius:7px}
+@media(max-width:630px){.zion-sticky-layer .zion-sticky-note{width:min(240px,calc(100vw - 10px));height:205px}}
+
+/* Sync notices remain readable without blocking the note workspace. */
+.zion-sticky-sync-warning{position:fixed;right:12px;top:82px;max-width:min(340px,calc(100vw - 24px));padding:10px 14px;border-radius:8px;background:#fff5e7;color:#6b310c;border:1px solid #d7ab7b;pointer-events:auto;font-size:12px;z-index:10}
+
+.hwp-sticky-button{flex:0 0 auto!important;touch-action:manipulation;-webkit-touch-callout:none;user-select:none}
+#root .hwp-sticky-button svg{width:19px!important;height:19px!important}
+.hwp-sticky-button[aria-disabled=true]{opacity:.55}
+.zion-sticky-layer{z-index:10040;font-family:system-ui,sans-serif}
+.zion-sticky-layer *{box-sizing:border-box}
+.zion-sticky-layer button{cursor:pointer}
+.zion-sticky-layer .zion-sticky-settings header{position:static;min-height:0;height:auto;padding:0;background:none;color:inherit}
+.zion-sticky-layer .zion-sticky-note textarea{box-shadow:none}
+.zion-sticky-sync-warning button{margin-inline-start:8px}
+html:not([data-hwp-appearance=light]) .zion-sticky-settings{--card:#232b32;--ink:#f2f5fa;--line:#465364}
