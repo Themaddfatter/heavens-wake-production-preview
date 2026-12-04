@@ -45,3 +45,14 @@ test('both public pages have bilingual content and link to each other, home, and
     assert.match(html,/Sion Casa de Oración/);
   }
 });
+
+test('HWP uses the approved English and Spanish organization names on visible surfaces',()=>{
+  assert.doesNotMatch(homepage,/Zion account email/);
+  assert.match(homepage,/Correo de la cuenta de Sion/);
+  assert.match(homepage,/Sion account email/);
+  for(const page of ['privacy','support']){
+    const html=read(page+'.html');
+    assert.match(html.match(/<article id="en">([\s\S]*?)<\/article>/)[1],/Sion House of Prayer/);
+    assert.match(html.match(/<article id="es" lang="es">([\s\S]*?)<\/article>/)[1],/Sion Casa de Oración/);
+  }
+});
