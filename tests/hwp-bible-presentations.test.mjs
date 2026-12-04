@@ -382,7 +382,7 @@ test("double-click imports the selected Scripture in both modes and only takes i
  const start=html.indexOf("function sr()");
  const action=read("function hwpBibleDoubleClickAction(","function HwpBibleDoubleClickSetting(");
  const importer=read("async function y(versions","const perSlide=",start);
- const callback=read("onDoubleClick:event=>{event.preventDefault();const range=hwpBibleRightClickRange",",children:",start).slice("onDoubleClick:".length);
+ const verseRows=read("m.map((", "}),(0,M.jsxs)(`label`,{className:`search-line`",html.indexOf("className:`verses`",start));
  const rangeSource=read("function hwpBibleRightClickRange(","function HwpBibleTranslationCascade(");
  const range=new Function(rangeSource+";return hwpBibleRightClickRange;")();
  const reducerCase=read("case`import-scripture`:", "case`update-theme`:");
@@ -394,15 +394,16 @@ test("double-click imports the selected Scripture in both modes and only takes i
  for(const [preference,goLive] of [[undefined,true],["go-live",true],["send-to-service",false]]){
   const bible={doubleClickAction:preference},live={slideId:"old-cue",presentationId:"old-presentation",audienceOn:true,stageOn:true,logoOn:true};
   const seed={doc:{presentations:[],themes:[{id:"theme_scripture"}],libraries:[{id:"library"}],playlists:[service],tags:[],settings:{bible,screens:{}}},session:{mode:"bible",playlistId:service.id,bibleChapter:1,versesPerSlide:2},live};
-  const book={name:"John"},ready=[];
-  // Mount the actual double-click callback and importer with a local Bible and a fixture service.
-  const make=new Function("e","t","hwpActiveService","hwpLoadBibleSelection","bt","St","hwpBibleChosenTranslations","hwpBibleRightClickRange","f","ready",
-   'const r=[f],h=2,g=4,viewTranslation="KJV",previewResult=null,bibleImportBusy={current:false},inlineBibleChoices=["KJV"],inlineBibleCount=1;const setCreating=()=>{},setCreateError=()=>{},setCreateOpen=()=>{},setVerseMenu=()=>{},n=()=>{},hwpBiblePreviewKey=()=>"";'+action+importer+";return (r)=>"+callback);
+  const book={name:"John"},ready=[],M={jsx:(tag,props)=>({tag,...props}),jsxs:(tag,props)=>({tag,...props})};
+  // Render the actual verse rows, including their lexical scope and click handlers.
+  const make=new Function("e","t","hwpActiveService","hwpLoadBibleSelection","bt","St","hwpBibleChosenTranslations","hwpBibleRightClickRange","f","M",
+   'const r=[f],h=2,g=4,m=["One","Two","Three","Four"],F=value=>value,viewTranslation="KJV",previewResult=null,bibleImportBusy={current:false},inlineBibleChoices=["KJV"],inlineBibleCount=1;const setCreating=()=>{},setCreateError=()=>{},setCreateOpen=()=>{},setVerseMenu=()=>{},n=()=>{},hwpBiblePreviewKey=()=>"";'+action+importer+";return "+verseRows);
   const downloads=[];
-  const click=make(seed,payload=>ready.push(payload),()=>service,async(books,entry,view,chapter,first,last)=>{
+  const rows=make(seed,payload=>ready.push(payload),()=>service,async(books,entry,view,chapter,first,last)=>{
    downloads.push([first,last]);return {canonicalBook:"John",chapter,translationSets:[{translation:"KJV",verses:[{n:first,text:"Fixture verse"}]}]};
-  },[{id:"KJV"}],()=>true,()=>["KJV"],range,book,ready);
-  click(3)({preventDefault(){}});
+  },[{id:"KJV"}],()=>true,()=>["KJV"],range,book,M);
+  assert.equal(rows[2].children.at(-1),"Three");
+  rows[2].onDoubleClick({preventDefault(){}});
   await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(downloads,[[2,4]]);
   assert.equal(ready.length,1);
