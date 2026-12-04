@@ -8,7 +8,7 @@ const ctx=vm.createContext({D:o=>o,E:o=>o,w:()=> 'id',structuredClone,_e:(slide,
 // The registry boundary supplies the configured Title label, as it does in the application.
 ctx.hwpRegisteredLabel=(doc,name,kind)=>{assert.equal(name,'Title');assert.equal(kind,'normal');return {id:'title-label',name:'Title',color:'#d0a040'}};
 for(const name of ['hwpLabelFields','hwpIsLibraryPresentation']){
- const begin=html.indexOf('function '+name+'('),finish=html.indexOf('\n',begin);
+ const begin=html.indexOf('function '+name+'('),finish=name==='hwpIsLibraryPresentation'?html.indexOf('\n}',begin)+2:html.indexOf('\n',begin);
  vm.runInContext(html.slice(begin,finish),ctx);
 }
 ctx.Ce=p=>p.slides.map((slide,index)=>({slide,index}));
@@ -370,4 +370,22 @@ test("existing duplicate decks qualify for one safe selected-service repair",()=
  assert.equal(key({extra:{hwpSchedulePublished:false}}),null);
  for(const live of [{audienceOn:true},{stageOn:true}])assert.equal(key({live}),null);
  for(const broadcast of [{status:'live'},{recording:true}])assert.equal(key({broadcast}),null);
+});
+
+test('Library shows original title and never service-only copies of the same design',()=>{
+ const original={id:'real-title',name:'Sermon Title',category:'other',slides:[{id:'original',enabled:true}]};
+ const oldTitle={...original,id:'legacy-row',hwpSermonTitleCarrierOf:original.id,hwpSermonTitleServiceId:'service-a'};
+ const withAuthoredPlaceholder={...oldTitle,id:'copied-layout',slides:[...original.slides,{id:'generated',hwpSermonTitleData:{hwpSermonTitleEn:'Faith'}}]};
+ const retired={...oldTitle,id:'retired-title',hwpSermonTitleServiceId:undefined};
+ const legacyDeterministic={...original,id:'hwp_sermon_title_playlist',hwpSermonTitleServiceId:'service-a'};
+ const laterAlternate={...legacyDeterministic,id:'hwp_sync_sermon_title_carrier_0123456789abcdef01234567'};
+ const themeDeck={...original,id:'authored-theme',hwpSermonTitleServiceId:'service-a',hwpSermonTitleReused:true};
+ const manual={...original,id:'manual-title-copy',name:'Sermon Title copy'};
+ const doc={settings:{general:{sermonTitlePresentationId:original.id}},presentations:[original,oldTitle,withAuthoredPlaceholder,retired,legacyDeterministic,laterAlternate,themeDeck,manual]};
+ assert.deepEqual(doc.presentations.filter(p=>ctx.hwpIsLibraryPresentation(p,doc)).map(p=>p.id),[original.id,themeDeck.id,manual.id]);
+ assert.equal(ctx.hwpLinkedSermonTitleSource(doc),original);
+ assert.equal(ctx.hwpLinkedSermonTitleSource({...doc,settings:{general:{sermonTitlePresentationId:oldTitle.id}}}),oldTitle,'explicitly linked layout is preserved');
+ assert.equal(ctx.hwpIsLibraryPresentation({...original,id:'hwp_library_sermon_title'},doc),true);
+ assert.equal(ctx.hwpIsLibraryPresentation({...original,id:'hwp_sermon_title_manual'},doc),true,'reserved pattern alone is not provenance');
+ assert.ok(html.includes('presentations=state.doc.presentations.filter(p=>hwpIsLibraryPresentation(p,state.doc))'),'actual Library grid uses shared predicate');
 });
