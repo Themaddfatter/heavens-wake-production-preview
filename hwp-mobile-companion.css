@@ -114,30 +114,29 @@
 .hwp-mobile-lookup-result-body{display:grid;gap:8px;margin-top:8px}
 .hwp-mobile-companion .hwp-mobile-add-lookup{width:100%;margin-block:7px;background:var(--amber);color:var(--hwp-accent-ink);border-color:var(--amber);font-weight:700;text-align:center}
 
-/* Match the FINAL HWW installed iOS implementation: opaque native chrome,
-   a real edge-touching guard, and browser-managed safe areas. */
+/* Mobile Safari may use the canvas color outside its visible web viewport. */
 #hwp-native-top{display:none}
 html.hwp-mobile-active,html.hwp-mobile-active body,html.hwp-mobile-active #root{overscroll-behavior:none}
 .hwp-mobile-companion{box-sizing:border-box;overscroll-behavior:none}
-html.hwp-ios-standalone,html.hwp-ios-standalone body{
+html.hwp-mobile-edge,html.hwp-mobile-edge body{
  background-color:var(--hwp-native-chrome,#202328);
  background-image:none;
 }
-html.hwp-ios-standalone #hwp-native-top{
- display:block;position:fixed;top:0;left:0;right:0;height:16px;
+html.hwp-mobile-edge{
+ --hwp-safe-top:env(safe-area-inset-top,0px);
+}
+html.hwp-mobile-edge #hwp-native-top{
+ display:block;position:fixed;top:0;left:0;right:0;height:var(--hwp-safe-top);
  background-color:var(--hwp-native-chrome,#202328);
  opacity:1;filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
  pointer-events:none;z-index:10001;
 }
-html.hwp-ios-standalone .hwp-mobile-companion{
- --hwp-top-guard:16px;
- padding-top:var(--hwp-top-guard);height:100vh;height:100dvh;min-height:0;overflow:hidden;
-}
-html.hwp-ios-standalone .hwp-mobile-companion>.hwp-mobile-header{
+html.hwp-mobile-edge .hwp-mobile-companion>.hwp-mobile-header{
+ padding-top:calc(8px + var(--hwp-safe-top));
+ padding-left:max(10px,env(safe-area-inset-left,0px));
+ padding-right:max(10px,env(safe-area-inset-right,0px));
  background:var(--hwp-native-chrome,#202328);opacity:1;isolation:isolate;
  background-image:none;box-shadow:none;filter:none!important;
  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
 }
-html.hwp-ios-standalone .hwp-mobile-companion>.hwp-mobile-header::before,
-html.hwp-ios-standalone .hwp-mobile-companion>.hwp-mobile-header::after{filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-html.hwp-ios-standalone .hwp-access-shell{box-sizing:border-box;padding-top:16px}
+html.hwp-mobile-edge .hwp-access-shell{box-sizing:border-box;padding-top:var(--hwp-safe-top)}

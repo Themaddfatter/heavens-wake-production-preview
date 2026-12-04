@@ -90,22 +90,28 @@ test('receiver polling does not redraw the mobile screen when only heartbeat tim
  assert.equal(sameMobileStatus(before,{...before,lookupActive:{kind:'song',presentationId:'p',slideId:'a',cueIndex:0}}),false);
 });
 
-test('installed iOS uses final HWW opaque native chrome and fixed guard',async()=>{
+test('mobile viewport fills the status-bar area without changing desktop or output windows',async()=>{
  const {readFileSync}=await import('node:fs');
+ const {runInNewContext}=await import('node:vm');
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  const css=readFileSync(new URL('../hwp-mobile-companion.css',import.meta.url),'utf8');
  const mobile=readFileSync(new URL('../sync-staging/hwp-mobile-companion.mjs',import.meta.url),'utf8');
- assert.match(html,/navigator\.standalone === true/);
- assert.match(html,/apple-mobile-web-app-status-bar-style" content="default"/);
- assert.match(html,/viewport-fit=auto/);
- assert.doesNotMatch(html,/viewport-fit=cover|content="black-translucent"/);
- assert.match(html,/<body><div id="hwp-native-top" aria-hidden="true"><\/div>/);
- assert.match(css,/html\.hwp-ios-standalone #hwp-native-top\{[\s\S]*?height:16px;[\s\S]*?background-color:var\(--hwp-native-chrome,#202328\)/);
- assert.match(css,/html\.hwp-ios-standalone \.hwp-mobile-companion\{[\s\S]*?--hwp-top-guard:16px;[\s\S]*?padding-top:var\(--hwp-top-guard\)/);
- assert.doesNotMatch(css,/html\.hwp-ios-standalone #root::before/);
+ const boot=html.match(/<script>(try\{const hwpUrl=[\s\S]*?)<\/script>/)?.[1];
+ assert.ok(boot);
+ for(const [search,touch,standalone,want] of [['',true,false,true],['',false,true,true],['',false,false,false],['?display=audience',true,true,false],['?display=stage',true,true,false],['?companion=0',true,true,false]]){
+  const classes=[],attrs={};
+  runInNewContext(boot,{URLSearchParams,location:{search},matchMedia:()=>({matches:touch}),navigator:{standalone},document:{documentElement:{classList:{add:name=>classes.push(name)}},querySelector:()=>({setAttribute:(k,v)=>attrs[k]=v})}});
+  assert.equal(classes.includes('hwp-mobile-edge'),want);
+  assert.equal(attrs.content?.includes('viewport-fit=cover')??false,want);
+ }
+ assert.match(html,/content="width=device-width,initial-scale=1\.0,viewport-fit=auto"/);
+ assert.match(html,/status-bar-style.*content="black-translucent"/);
+ assert.match(css,/html\.hwp-mobile-edge,html\.hwp-mobile-edge body\{\s*background-color:var\(--hwp-native-chrome,#202328\)/);
+ assert.match(css,/html\.hwp-mobile-edge #hwp-native-top\{[\s\S]*?height:var\(--hwp-safe-top\)/);
+ assert.match(css,/padding-top:calc\(8px \+ var\(--hwp-safe-top\)\)/);
+ assert.match(css,/\.hwp-mobile-header\{[\s\S]*?background:var\(--hwp-native-chrome,#202328\)/);
  assert.match(mobile,/style\.setProperty\('--hwp-native-chrome',chrome\)/);
 });
-
 
 test('published song-list revision signals refresh both desktop and mobile without replacing the active selection',async()=>{
  const {readFileSync}=await import('node:fs');
