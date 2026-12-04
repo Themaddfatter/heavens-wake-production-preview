@@ -348,3 +348,26 @@ test("title shortcut selects the current speaker from an exact service row and S
  assert.equal(scoped(doc,{...live,hwpScheduleId:"not-scope"}),false);
  assert.match(html,/u=r&&!hwpIsScopedLiveSermonTitle\(t,n\)\?/);
 });
+
+test("existing duplicate decks qualify for one safe selected-service repair",()=>{
+ const slide=id=>({id,hwpSermonTitleData:{hwpSermonTitleEn:'Actual title'}}),
+  row=(id,presentationId)=>({id,presentationId,hwpScheduleSync:'sermon-title',hwpSermonTitleSlideId:id,hwpSermonTitleOrderVersion:1}),
+  deck=(id,slides,extra={})=>({id,category:'sermon-title',hwpSermonTitleServiceId:'schedule',slides:slides.map(slide),...extra});
+ const a=deck('A',['1','2'],{hwpSermonTitleReused:true}),b=deck('B',['3']),rows=[row('1','A'),row('2','A'),row('3','B')];
+ const key=({items=rows,presentations=[a,b],other=[],extra={},live={},broadcast={}}={})=>{
+  const service={id:'selected',hwpScheduleId:'schedule',hwpSchedulePublished:true,items,...extra};
+  return ctx.hwpSermonTitleOrderRepairKey({presentations,playlists:[service,...other]},service,live,broadcast);
+ };
+ assert.equal(key(),'schedule:duplicate-title:["A","B"]');
+ assert.equal(key({items:[...rows].reverse()}),key());
+ assert.equal(key({items:rows.slice(0,2)}),null,'intentional speaker rows on one shared deck');
+ assert.equal(key({items:[...rows.slice(0,2),{...rows[2],hwpScheduleSync:undefined}]}),null);
+ assert.equal(key({items:[...rows.slice(0,2),row('missing','B')]}),null);
+ assert.equal(key({presentations:[a,{...b,hwpSermonTitleServiceId:undefined}]}),null,'static theme item');
+ assert.equal(key({presentations:[a,{...b,hwpSermonTitleOverrides:{3:{}}}]}),null,'authored title edit');
+ assert.equal(key({presentations:[a,{...b,slides:[...b.slides,{id:'manual'}]}]}),null,'authored slide');
+ assert.equal(key({other:[{id:'elsewhere',items:[row('3','B')]}]}),null);
+ assert.equal(key({extra:{hwpSchedulePublished:false}}),null);
+ for(const live of [{audienceOn:true},{stageOn:true}])assert.equal(key({live}),null);
+ for(const broadcast of [{status:'live'},{recording:true}])assert.equal(key({broadcast}),null);
+});
