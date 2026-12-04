@@ -132,32 +132,53 @@ test("old Scripture slides never display corner badges, without mutating saved d
  assert.ok(html.includes("hwpBibleVisibleObjects(e.slide,i.doc.settings.bible,o.width,o.height)"));
 });
 
-test("scripture labels follow current HWP label settings, never obsolete Reading defaults",()=>{
- const start=html.indexOf("function hwpScriptureConfiguredLabel(doc){");
+test("legacy Scripture labels migrate without changing the verse, slide, group, color or custom non-Scripture content",()=>{
+ const start=html.indexOf("function hwpCanonicalScriptureLabelRegistry(");
  const end=html.indexOf("var Ge=[[",start);
- assert.ok(start>=0&&end>start,"configured scripture label resolver exists");
- const labelContext=createContext({
-  Ge:[],
-  le:()=>"#c4a574",
-  hwpCategoryForLabel:name=>String(name).toLowerCase()==="scripture"?"scripture":"standard"
- });
- runInContext(html.slice(start,end),labelContext);
- const labels=[
+ const alias=html.slice(html.indexOf("function hwpLegacyScriptureLabelLanguage("),html.indexOf("function hwpCategoryForLabel("));
+ const cs=html.indexOf("function O(e){"),ce=html.indexOf("function we(",cs);
+ const ctx=createContext({Ge:[],hwpCategoryForLabel:()=> "scripture",localStorage:{getItem:()=> "en"}});
+ runInContext(alias+html.slice(start,end)+html.slice(cs,ce),ctx);
+ const legacyLabels=[
   {id:"old-reading",name:"Reading",color:"#bbbbbb",categoryId:"scripture"},
   {id:"scripture-label",name:"Scripture",color:"#ca9f55",categoryId:"scripture"},
-  {id:"passage",name:"Passage",color:"#33aacc",categoryId:"scripture"}
+  {id:"legacy-spanish-id",name:"Lectura Bíblica",color:"#33aacc",categoryId:"scripture"},
+  {id:"passage",name:"Passage",color:"#aabbcc",categoryId:"scripture"},
+  {id:"verse",name:"Verse 3",color:"#aabbcc",categoryId:"songs"}
  ];
- const doc=chosen=>({labels,settings:{appearance:{slideDefaults:{scripture:chosen}}}});
- const outdated=labelContext.hwpScriptureConfiguredLabel(doc("Reading"));
- assert.equal(outdated.name,"Scripture");
- assert.equal(outdated.id,"scripture-label");
- assert.equal(outdated.color,"#ca9f55");
- assert.equal(labelContext.hwpScriptureConfiguredLabel(doc("Passage")).name,"Passage");
- const deleted=labelContext.hwpScriptureConfiguredLabel({labels:labels.filter(label=>label.name!=="Reading"),settings:{appearance:{slideDefaults:{scripture:"Reading"}}}});
- assert.equal(deleted.name,"Scripture");
- assert.ok(html.includes("labelId:hwpScriptureConfiguredLabel(e.doc).id"),"new scripture groups link to configured label");
- assert.ok(html.includes("group.name===`Reading`?defaultLabel:null"),"legacy Reading groups migrate");
- assert.ok(html.includes("[`scripture`,`Scripture`,`Scripture`]"),"settings never suggest Reading by default");
+ const doc={labels:legacyLabels,settings:{appearance:{slideDefaults:{scripture:"Bible Reading"}}}};
+ const registry=ctx.hwpCanonicalScriptureLabelRegistry(legacyLabels);
+ assert.deepEqual(Array.from(registry,l=>l.name),["Scripture","Escritura","Passage","Verse 3"]);
+ assert.equal(ctx.hwpScriptureConfiguredLabel(doc).id,"scripture-label");
+ assert.equal(ctx.hwpScriptureConfiguredLabel(doc,"es").id,"legacy-spanish-id");
+ assert.equal(ctx.hwpScriptureConfiguredLabel(doc,"es").color,"#33aacc");
+ const group={id:"g-stable",name:"Reading",labelId:"old-reading",color:"#bd81ed"};
+ const pointGroup={id:"p-stable",name:"Point",labelId:"point",color:"#001122"};
+ const verseText={kind:"text",text:"Bible Reading is still part of my words"};
+ const dual={id:"v-stable",groupId:group.id,hotkey:"M",labelId:"old-reading",labelName:"Reading",scripture:{translations:["RVR1909","KJV"],verses:[38]},objects:[verseText]};
+ const es={...dual,id:"v-es",scripture:{translation:"RVR1909",verses:[38]}};
+ const point={id:"point",groupId:pointGroup.id,hwpPointData:{textEn:"Reading example"},objects:[verseText]};
+ const p={id:"incoming-hws",category:"scripture",groups:[group,pointGroup],slides:[dual,es,point],customSlideOrder:true};
+ const projected=ctx.Ce(p,{allGroups:true});
+ assert.deepEqual(Array.from(projected,c=>c.group.name),["Scripture","Escritura","Point"]);
+ assert.deepEqual(Array.from(ctx.Ce(p,{allGroups:true,labelLanguage:"es"}),c=>c.group.name),["Escritura","Escritura","Point"]);
+ assert.equal(p.groups[0].name,"Reading","render projection does not change the workspace");
+ const next=ctx.hwpNormalizeScripturePresentationLabels(doc,p);
+ assert.equal(next.groups[0].id,group.id);assert.equal(next.groups[0].name,"Scripture");assert.equal(next.groups[0].labelId,"scripture-label");assert.equal(next.groups[0].color,group.color);
+ assert.equal(next.slides[0].id,dual.id);assert.equal(next.slides[0].groupId,dual.groupId);
+ assert.equal(next.slides[0].labelId,"scripture-label");assert.equal(next.slides[1].labelName,"Escritura");
+ assert.equal(next.slides[0].scripture,dual.scripture);assert.equal(next.slides[0].hotkey,"M");assert.equal(next.slides[0].objects,dual.objects);
+ assert.equal(next.slides[2],point);assert.equal(next.groups[1],pointGroup);
+ assert.equal(ctx.hwpNormalizeScripturePresentationLabels(doc,next),next);
+ const header={id:"header",header:"Bible Reading"};
+ const row={id:"row",hwpAllScriptureSources:[{row:{id:"body"},presentation:p}],hwpScriptureMerge:{sources:[{row:{id:"body"},presentation:p}]}};
+ const snapshot=ctx.hwpNormalizeScriptureLabelSnapshots({...doc,playlists:[{id:"service",items:[header,row]}]});
+ assert.equal(snapshot.playlists[0].items[0],header);
+ assert.equal(snapshot.playlists[0].items[1].hwpAllScriptureSources[0].presentation.groups[0].name,"Scripture");
+ assert.equal(snapshot.playlists[0].items[1].hwpScriptureMerge.sources[0].presentation.groups[0].name,"Scripture");
+ assert.equal(snapshot.settings.appearance.slideDefaults.scripture,"Scripture");
+ assert.equal(ctx.hwpNormalizeScriptureLabelSnapshots(snapshot),snapshot);
+ assert.ok(html.includes("labelId:scriptureLabel.id"),"fresh Bible/Quick Scripture imports link to canonical label definitions");
 });
 
 test("audience and stage output hide translation badges while retaining saved edit tags",()=>{
