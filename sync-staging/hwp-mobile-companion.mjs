@@ -111,7 +111,7 @@ export function createMobileCompanion({h,React,boot,visibleServices,cues,renderC
   const rows=(service?.items||[]).filter(r=>r.header||doc?.presentations?.some(p=>p.id===r.presentationId));
   const presentations=rows.filter(r=>!r.header),row=selectAvailable(presentations,rowId);
   const p=doc?.presentations?.find(p=>p.id===row?.presentationId);
-  const slideCues=p?cues(p):[];
+  const slideCues=p?cues(p,row):[];
   const sid=service?.hwpScheduleId||'';
   useEffect(()=>{if(serviceId||!doc||!request.current)return;let alive=true,timer;async function discover(){try{const result=await request.current({action:'worshipControlMobileServices'});if(!alive)return;const capable=(result.services||[]).filter(s=>s.online&&s.lookupCapable);const best=capable.find(s=>s.audienceOn)||capable[0];const match=services.find(s=>s.hwpScheduleId===best?.id);if(match){setServiceId(old=>old||match.id);return}}catch{}if(alive)timer=setTimeout(discover,5000)}void discover();return()=>{alive=false;clearTimeout(timer)}},[doc,serviceId]);
   useEffect(()=>{let alive=true,timer;generation.current++;setStatus(null);setStatusError(false);setFeedback('');setCommand(null);lock.current=false;if(!sid)return;
