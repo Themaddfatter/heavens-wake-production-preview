@@ -108,7 +108,7 @@ test('mobile viewport fills the status-bar area without changing desktop or outp
  assert.match(html,/content="width=device-width,initial-scale=1\.0,viewport-fit=auto"/);
  assert.doesNotMatch(html,/apple-mobile-web-app-status-bar-style|black-translucent/);
  assert.match(css,/html\.hwp-mobile-edge,html\.hwp-mobile-edge body\{\s*background-color:var\(--hwp-native-chrome,#202328\)/);
- assert.match(css,/html\.hwp-mobile-edge #hwp-native-top\{[\s\S]*?height:var\(--hwp-safe-top\)/);
+ assert.match(css,/html\.hwp-mobile-edge #hwp-native-top\{[\s\S]*?height:max\(12px,var\(--hwp-safe-top\)\)/);
  assert.match(css,/padding-top:calc\(8px \+ var\(--hwp-safe-top\)\)/);
  assert.match(css,/\.hwp-mobile-header\{[\s\S]*?background:var\(--hwp-native-chrome,#202328\)/);
  assert.match(mobile,/style\.setProperty\('--hwp-native-chrome',chrome\)/);
