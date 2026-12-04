@@ -1,0 +1,24 @@
+.hwp-legal-links { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem 1rem; min-width:0; }
+.hwp-legal-links--login { justify-content:center; border-top:1px solid #e8dece; margin-top:1.15rem; padding-top:.8rem; color:#634415; }
+.hwp-legal-links--settings { margin:.25rem 0 .4rem; color:inherit; }
+.hwp-legal-links a { color:inherit; font-size:.875rem; font-weight:600; line-height:1.65; text-decoration:underline; text-underline-offset:.2em; }
+.hwp-legal-links a:focus-visible,.hwp-policy a:focus-visible { outline:2px solid currentColor; outline-offset:3px; border-radius:2px; }
+.hwp-policy { margin:0; background:#faf7f1; color:#231c17; font:1rem/1.65 system-ui,sans-serif; }
+.hwp-policy a { color:#694317; text-underline-offset:.2em; overflow-wrap:anywhere; }
+.hwp-policy .wrap { max-width:48rem; margin:auto; padding:1.2rem clamp(1rem,4vw,2rem); }
+.hwp-policy header { background:#fffdf9; border-bottom:1px solid #e8ddc9; }
+.hwp-policy header img { display:block; width:9rem; max-width:55vw; height:auto; }
+.hwp-policy nav { display:flex; flex-wrap:wrap; gap:.3rem 1rem; }
+.hwp-policy h1,.hwp-policy h2,.hwp-policy h3 { line-height:1.2; }
+.hwp-policy h1 { font-size:clamp(1.8rem,5vw,2.65rem); margin:.6rem 0; }
+.hwp-policy h2 { font-size:1.65rem; }
+.hwp-policy h3 { font-size:1.05rem; margin:1.35rem 0 .4rem; }
+.hwp-policy p { margin:.4rem 0 1rem; }
+.hwp-policy hr { border:0; border-top:1px solid #e8ddc9; margin:2rem 0; }
+.hwp-policy footer { border-top:1px solid #e8ddc9; }
+@media (prefers-color-scheme:dark) {
+ .hwp-policy { background:#201a16; color:#f7ead6; }
+ .hwp-policy a { color:#ffcb7e; }
+ .hwp-policy header { background:#282019; }
+ .hwp-policy header,.hwp-policy footer,.hwp-policy hr { border-color:#57432e; }
+}
