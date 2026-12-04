@@ -138,3 +138,5 @@
 .hw-unified-login .hw-login-brand img{object-fit:contain;object-position:center}
 html:has(.hw-unified-login),body:has(.hw-unified-login){background:#fff!important}
 html:has(.hw-unified-login) :is(#hwp-native-top,#hws-native-top,#hww-native-top){background:#fff!important}
+
+.hw-unified-login .hw-auth-form > label:has(> input[type=checkbox]){margin-block-start:12px;min-height:24px}
