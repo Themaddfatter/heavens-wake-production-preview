@@ -255,3 +255,36 @@ test('production-shaped stale one-slide placeholder row cannot win over a real g
  assert.equal(ctx.hwpSermonTitleButtonTarget(next,{...service,items:service.items.slice(0,4)}).presentationId,source.id);
  assert.ok(html.includes('if(serviceId&&!published&&!manual&&syncStatus!=="missing")'));
 });
+
+test('the unchanged update watcher detects a stale document after the title recovery release bump, without reloading output or editing',async()=>{
+ const notice=readFileSync('hwp-update-notice.js','utf8');
+ const prior='hwp-header-color-persistence-v1';
+ const release=html.match(/<meta\s+name="hwp-release"\s+content="([^"]+)"/)?.[1];
+ const screen=html.match(/<script\b[^>]*\bsrc="([^"]*hwp-screen-system\.js[^"]*)"/)?.[1];
+ assert.ok(release&&screen);
+ assert.notEqual(release,prior);
+ async function run({documentRelease,published=html,search=''}){
+  let now=30000,interval;const output={notices:0,reloads:0,fetches:0};
+  const document={hidden:false,addEventListener(){},documentElement:{lang:'en'},
+   body:{append(){output.notices++;}},
+   querySelector(selector){return selector.includes('meta')?{content:documentRelease}:{getAttribute:()=>screen};},
+   createElement(){return {remove(){},addEventListener(){},setAttribute(){},append(first,last){this.firstChild=first;this.lastChild=last;}};}
+  };
+  const window={addEventListener(){},setTimeout(){return 1;},clearTimeout(){},setInterval(fn){interval=fn;}};
+  const env=vm.createContext({window,document,URL,URLSearchParams,AbortController,Date:{now:()=>now},localStorage:{getItem:()=>''},
+   location:{href:'https://production.sioncdo.com/'+search,protocol:'https:',search,reload(){output.reloads++;}},
+   fetch:async url=>{output.fetches++;return {ok:true,text:async()=>url.pathname.endsWith('/index.html')?published:'asset',headers:{get:()=>null}};}
+  });
+  vm.runInContext(notice,env);
+  await new Promise(setImmediate);
+  if(interval){for(let i=0;i<3;i++){now+=120000;interval();await new Promise(setImmediate);}}
+  return output;
+ }
+ const publishedWithStaleMarker=html.replace(`name="hwp-release" content="${release}"`,`name="hwp-release" content="${prior}"`);
+ assert.equal((await run({documentRelease:prior,published:publishedWithStaleMarker})).notices,0,'unbumped release silently seeds the network baseline');
+ const stale=await run({documentRelease:prior});
+ assert.ok(stale.notices>0,'an already open editor can see the prompt');
+ assert.equal(stale.reloads,0,'the prompt does not auto-reload a working tab');
+ assert.equal((await run({documentRelease:release})).notices,0);
+ for(const role of ['audience','stage'])assert.deepEqual(await run({documentRelease:prior,search:'?display='+role}),{notices:0,reloads:0,fetches:0});
+});
