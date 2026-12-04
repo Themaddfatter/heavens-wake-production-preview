@@ -556,3 +556,64 @@ test('selecting an outside header or presentation switches to single view and re
  assert.equal(view(playlist,{hwpPresentationView:'single',serviceNavId:'after'},'inside'),'auto');
  assert.equal(view(playlist,{hwpPresentationView:'single',serviceHeader:'before'},'__start'),'auto');
 });
+
+test("cloud-published Sermon Title survives a recurring Service Theme rebuild and renders the generated bilingual cue",()=>{
+ const backendSlide={id:"generated-acts-title",groupId:"server-title-group",enabled:true,
+  hwpSermonTitleData:{hwpSermonTitleEn:"Faith in action",hwpSermonTitleEs:"Fe en acción"},
+  objects:[
+   {kind:"text",binding:"hwpSermonTitleEn",text:"Faith in action"},
+   {kind:"text",binding:"hwpSermonTitleEs",text:"Fe en acción"}
+  ]};
+ const shared={id:"shared-title-template",name:"Sermon Title",slides:[{id:"shared-placeholder",enabled:true,objects:[
+  {kind:"text",text:"Título del sermón — Español"},
+  {kind:"text",text:"Sermon Title — English"},
+  {kind:"text",text:"Speaker Name"}
+ ]}]};
+ const generated={id:"isolated-title",name:"Sermon Title",hwpSermonTitleServiceId:"dec-06-en",slides:[...shared.slides,backendSlide]};
+ const theme={headers:[{key:"sermon",name:"Sermon"}],presentations:[
+  {key:"recurring-title",headerKey:"sermon",presentationId:shared.id},
+  {key:"announcements",headerKey:"sermon",presentationId:"unrelated-template"}
+ ]};
+ const cloud=JSON.parse(JSON.stringify({presentations:[shared,generated,{id:"unrelated-template"},{id:"scripture"},{id:"points"}],playlists:[
+  {id:"sun-en",hwpScheduleId:"dec-06-en",hwpScheduleDay:"2026-12-06",items:[
+   {id:"sermon-header",header:"Sermon",themeHeaderKey:"sermon",permanentHeaderKey:"sermon",serviceZone:"inside"},
+   {id:"original-theme-title-row",groupHeaderId:"sermon-header",serviceZone:"inside",presentationId:generated.id,hwpThemePresentationKey:"recurring-title",hwpScheduleSync:"sermon-title",hwpSermonTitleSlideId:backendSlide.id},
+   {id:"actual-acts",groupHeaderId:"sermon-header",presentationId:"scripture",hwpScheduleSync:"sermon"},
+   {id:"actual-points",groupHeaderId:"sermon-header",presentationId:"points",hwpScheduleSync:"sermon"}
+  ]}
+ ]}));
+ const raw=cloud.playlists[0],hydrated=ctx.hwpApplyServiceThemeToPlaylist(raw,theme,cloud.presentations);
+ const row=hydrated.items.find(r=>r.id==="original-theme-title-row");
+ assert.equal(row?.presentationId,generated.id,"do not regenerate the shared placeholder template over the server's isolated deck");
+ assert.equal(row.hwpSermonTitleSlideId,backendSlide.id);
+ assert.equal(row.hwpThemePresentationKey,"recurring-title");
+ assert.equal(hydrated.items.filter(r=>r.hwpThemePresentationKey==="recurring-title").length,1);
+ assert.equal(hydrated.items.some(r=>r.presentationId===shared.id),false);
+ assert.ok(hydrated.items.some(r=>r.presentationId==="unrelated-template"),"regular recurrence still runs");
+ assert.ok(hydrated.items.findIndex(r=>r.id===row.id)<hydrated.items.findIndex(r=>r.id==="actual-acts"));
+ assert.ok(hydrated.items.findIndex(r=>r.id==="actual-acts")<hydrated.items.findIndex(r=>r.id==="actual-points"));
+ assert.equal(ctx.hwpApplyServiceThemeToPlaylist(hydrated,theme,cloud.presentations),hydrated,"repeated cloud normalization is idempotent");
+ assert.equal(cloud.presentations[0].slides[0].id,"shared-placeholder","leave the shared template untouched");
+ const begin=html.indexOf("function hwpServiceRowPermitsSlide("),stop=html.indexOf("function hwpSermonRows(",begin);
+ const getCues=new Function(html.slice(begin,stop)+"\nfunction Ce(p){return p.slides.map((slide,index)=>({slide,index}));}\nreturn hwpServiceRowCues;")();
+ const [cue,...rest]=getCues(cloud.presentations.find(p=>p.id===row.presentationId),row);
+ assert.deepEqual(rest,[]);
+ assert.equal(cue.index,1,"generated cue keeps its actual index in the deck");
+ assert.deepEqual(cue.slide.objects.map(o=>o.text),["Faith in action","Fe en acción"]);
+ const wrongDeck={...generated,hwpSermonTitleServiceId:"different-day"};
+ const foreign=ctx.hwpApplyServiceThemeToPlaylist(raw,theme,[shared,wrongDeck,{id:"unrelated-template"}]);
+ assert.equal(foreign.items.find(r=>r.hwpThemePresentationKey==="recurring-title")?.presentationId,shared.id,"a title from another service never hijacks a recurring slot");
+ const noLongerPublished={...raw,items:raw.items.map(r=>r.id!=="original-theme-title-row"?r:{...r,hwpScheduleSync:undefined,hwpSermonTitleSlideId:undefined})};
+ const reset=ctx.hwpApplyServiceThemeToPlaylist(noLongerPublished,theme,cloud.presentations);
+ assert.equal(reset.items.find(r=>r.hwpThemePresentationKey==="recurring-title")?.presentationId,shared.id,"normal recurrence resumes after unpublish");
+ const secondSlide={...backendSlide,id:"second-speaker-title",hwpSermonTitleData:{hwpSermonTitleEn:"Mercy",hwpSermonTitleEs:"Misericordia"},objects:[{kind:"text",text:"Mercy"},{kind:"text",text:"Misericordia"}]};
+ const sharedDeck={...generated,slides:[...generated.slides,secondSlide]};
+ const secondRow={...row,id:"second-speaker-row",hwpThemePresentationKey:undefined,hwpSermonTitleSlideId:secondSlide.id,hwpSermonSpeakerId:"second",speakerPosition:2};
+ const positioned={...raw,items:raw.items.flatMap(item=>item.id==="original-theme-title-row"?[{...item,hwpSermonSpeakerId:"first",speakerPosition:1}]:item.id==="actual-acts"?[item,secondRow]:[item])};
+ const withPositions=ctx.hwpApplyServiceThemeToPlaylist(positioned,theme,[shared,sharedDeck,{id:"unrelated-template"}]);
+ const titleRows=withPositions.items.filter(item=>item.hwpScheduleSync==="sermon-title");
+ assert.deepEqual(Array.from(titleRows,r=>r.id),[row.id,secondRow.id]);
+ assert.equal(withPositions.items.some(r=>r.presentationId===shared.id),false);
+ assert.deepEqual(Array.from(titleRows,r=>getCues(sharedDeck,r)[0].slide.id),[backendSlide.id,secondSlide.id]);
+ assert.equal(ctx.hwpApplyServiceThemeToPlaylist(withPositions,theme,[shared,sharedDeck,{id:"unrelated-template"}]),withPositions);
+});

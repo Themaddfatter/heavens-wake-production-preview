@@ -2157,7 +2157,20 @@ function hwpApplyServiceThemeBase(playlist,theme,presentations){
   used.add(id);
   return {...(original||{}),id,presentationId:"",header:permanent?(key==="praise-songs"?"Praise Songs":"Sermon"):String(entry.name||"Header").trim().slice(0,90),serviceZone:hwpThemeZone(entry),themeHeaderKey:key,...(permanent?{permanentHeaderKey:key}:{}),...(entry.songHeader?{hwwSongHeader:true}:{}),bgColor:entry.bgColor||"#242424",fontColor:entry.fontColor||"#f3f1ec"};
  });
- const sourceManual=source.filter(row=>!row.header&&!row.hwpThemePresentationKey);
+ // A published sermon may repoint a recurring row to a separate, service-local
+ // copy. Keep that occurrence, not the generic design the theme still references.
+ const presentationsById=new Map((Array.isArray(presentations)?presentations:[]).map(p=>[p.id,p]));
+ const publishedTitleRows=source.filter(row=>{
+  if(row.header||!row.hwpThemePresentationKey||row.hwpScheduleSync!=="sermon-title")return false;
+  const deck=presentationsById.get(row.presentationId);
+  return deck?.hwpSermonTitleServiceId===playlist.hwpScheduleId&&deck.slides?.some(slide=>{
+   const title=slide.hwpSermonTitleData;
+   return slide.enabled!==false&&title&&[title.hwpSermonTitleEn,title.hwpSermonTitleEs,title.hwpSermonTitle].some(value=>typeof value==="string"&&value.trim())&&(!row.hwpSermonTitleSlideId||row.hwpSermonTitleSlideId===slide.id);
+  });
+ });
+ const publishedTitleIds=new Set(publishedTitleRows.map(row=>row.id));
+ const publishedTitleKeys=new Set(publishedTitleRows.map(row=>row.hwpThemePresentationKey));
+ const sourceManual=source.filter(row=>!row.header&&(!row.hwpThemePresentationKey||publishedTitleIds.has(row.id)));
  const extra=existing.filter(item=>!used.has(item.id)&&(!item.themeHeaderKey||sourceManual.some(row=>row.groupHeaderId===item.id)));
  const allHeaders=[...configured,...extra],headerById=new Map(allHeaders.map(row=>[row.id,row]));
  const manual=sourceManual.map(row=>{const owner=headerById.get(row.groupHeaderId);return owner&&hwpServiceZone(owner)!==hwpServiceZone(row)?{...row,serviceZone:hwpServiceZone(owner)}:row});
@@ -2165,7 +2178,7 @@ function hwpApplyServiceThemeBase(playlist,theme,presentations){
  const recurring=[],seen=new Set();
  for(const entry of Array.isArray(theme.presentations)?theme.presentations:[]){
   const key=String(entry?.key||""),presentationId=String(entry?.presentationId||"");
-  if(!key||!presentationId||seen.has(key)||(available&&!available.has(presentationId)))continue;
+  if(!key||!presentationId||seen.has(key)||publishedTitleKeys.has(key)||(available&&!available.has(presentationId)))continue;
   seen.add(key);
   const owner=configured.find(row=>row.themeHeaderKey===entry.headerKey);
   const zone=owner?hwpServiceZone(owner):hwpServiceZone({serviceZone:entry.zone});
