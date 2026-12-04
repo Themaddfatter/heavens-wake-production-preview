@@ -79,3 +79,64 @@ test('actual library startup callback processes Scripture without referencing a 
  assert.equal(output[1].scripture.translation,'KJV');
  assert.equal(output[2],presentation.slides[2]);
 });
+
+test("multiple explicit editions always win over automatic language pairing and top order",async()=>{
+ assert.deepEqual(helpers.hwpBilingualVersions([],cfg),[]);
+ assert.deepEqual(helpers.hwpBilingualVersions(['KJV','NKJV'],cfg),['KJV','NKJV']);
+ assert.deepEqual(helpers.hwpBilingualVersions(['KJV','RVR1909'],cfg),['KJV','RVR1909']);
+ assert.deepEqual(helpers.hwpBilingualVersions(['RVR1909','RVR1960'],cfg),['RVR1909','RVR1960']);
+ assert.deepEqual(helpers.hwpBilingualVersions(['NIV','RVR1909','KJV','ESV'],cfg),['NIV','RVR1909','KJV','ESV']);
+ const requested=['ESV','NIV','RVR1909','KJV'];
+ const block=translation=>({translation,verses:[{n:38,text:translation+' exact'}]});
+ const result=await helpers.hwpPrepareBilingualScripture({book:'Acts',chapter:2,translationSets:requested.map(block)},{bible:cfg});
+ assert.deepEqual(result.translationSets,requested.map(block));
+});
+
+test("actual Bible preview slide builder renders same-language and 3–4 selections separately, and both bindings for an explicit bilingual pair",()=>{
+ const start=html.indexOf('function hwpBuildScriptureSlides('),end=html.indexOf('async function hwpLoadBibleSelection(',start);
+ const pStart=html.indexOf('function hwpBiblePreviewSlides('),pEnd=html.indexOf('function sr(){',pStart);
+ const versions=[{id:"KJV",notice:"KJV"},{id:"NIV",notice:"NIV"},{id:"RVR1909",notice:"RVR1909"},{id:"ESV",notice:"ESV"}];
+ const build=new Function('bt','hwpScriptureConfiguredLabel','w','hwpBibleLanguage','Se','formatScriptureRef','fe','hwpDecorateBibleSlide','hwpApplyDualScriptureTemplate','hwpBilingualSlide','hwpDualTemplateForDoc','Ee','hwpOutputWithoutTranslationTag','hwpBibleDisplaySlide','De',html.slice(start,end)+html.slice(pStart,pEnd)+';return {build:hwpBuildScriptureSlides,preview:hwpBiblePreviewSlides}')(
+  versions,()=>({id:'canonical',name:'Scripture',color:'#111111'}),()=> 'id',v=>v.startsWith('RVR')?'es':'en',
+  (groupId,theme,notice,text)=>({groupId,objects:[{binding:'reference'},{binding:'lyrics',text}]}),ref,o=>o,s=>s,s=>s,helpers.hwpBilingualSlide,()=>null,s=>s,s=>s,s=>s,(_p,slide)=>slide
+ );
+ const doc={themes:[{id:'theme_scripture'}],settings:{bible:cfg,screens:{}}};
+ const block=translation=>({translation,verses:[{n:38,text:translation+' text'}]});
+ const action={book:'Acts',chapter:2,translation:'KJV',reference:'Acts 2',perSlide:1};
+ for(const editionIds of [['KJV','NIV'],['KJV','NIV','RVR1909'],['RVR1909','ESV','KJV','NIV']]){
+  const editions=editionIds.map(block),added=build.build({doc},action,doc.themes[0],editions);
+  const preview=build.preview(doc,{canonicalBook:'Acts',chapter:2,translationSets:editions},1);
+  assert.equal(added.a.name,'Scripture');
+  for(const slides of [added.s,preview]){
+   assert.equal(slides.length,editionIds.length);
+   assert.deepEqual(slides.map(s=>s.scripture.translation),editionIds);
+   assert.deepEqual(slides.map(s=>s.objects.find(o=>o.binding==='lyrics').text),editionIds.map(v=>'38  '+v+' text'));
+  }
+ }
+ const ordered=['KJV','RVR1909'],dual=build.build({doc},action,doc.themes[0],ordered.map(block)).s;
+ assert.equal(dual.length,1);
+ assert.deepEqual(dual[0].scripture.hwpBilingualParts.map(p=>p.translation),ordered);
+ assert.equal(dual[0].objects.find(o=>o.binding==='lyrics').text,'38  KJV text');
+ assert.equal(dual[0].objects.find(o=>o.binding==='hwpBilingualLyrics').text,'38  RVR1909 text');
+});
+
+test("Bible Create and live shortcuts dispatch complete explicit translation arrays in their chosen order",async()=>{
+ const start=html.indexOf('async function y(versions,start=h');
+ const end=html.indexOf('const perSlide=Math.max(1,e.session.versesPerSlide',start);
+ const events=[],loaded=[],chosen=['ESV','RVR1909','KJV'];
+ // Bind the production function lexical scope exactly as sr() does.
+ const bind=new Function('hwpBilingualVersions','e','f','r','h','g','bibleImportBusy','hwpActiveService','n','setCreating','setCreateError','hwpBiblePreviewKey','previewResult','viewTranslation','hwpLoadBibleSelection','t','setCreateOpen','setVerseMenu','hwpBibleChosenTranslations','bt','St','inlineBibleChoices','inlineBibleCount',
+  html.slice(start,end)+';return {y,sendBibleLive};');
+ const book={name:'Acts'},selection={settings:{bible:cfg},playlists:[]};
+ const {y,sendBibleLive}=bind(helpers.hwpBilingualVersions,{doc:selection,session:{versesPerSlide:1,bibleChapter:2}},book,[book],38,38,{current:false},()=>({}),()=>{},()=>{},()=>{},()=> 'preview',null,'KJV',
+  async(_books,_book,_view,chapter,_start,_end,editions)=>{loaded.push(editions);return {canonicalBook:'Acts',chapter,translationSets:editions.map(translation=>({translation,verses:[{n:38,text:translation}]}))}},
+  action=>events.push(action),()=>{},()=>{},()=>chosen,chosen.map(id=>({id})),()=>true,chosen,3);
+ await y(chosen);
+ await y(['KJV','ESV'],38,38,true);
+ await sendBibleLive(38,38);
+ assert.deepEqual(loaded,[chosen,['KJV','ESV'],chosen]);
+ assert.deepEqual(events.map(a=>[a.goLive,a.translationSets.map(v=>v.translation)]),[[false,chosen],[false,['KJV','ESV']],[true,chosen]]);
+ assert.ok(html.includes('onDoubleClick:()=>sendBibleLive(')||html.includes('onDoubleClick:()=>{sendBibleLive(')||/onDoubleClick:[^\n]+sendBibleLive/.test(html));
+ assert.ok(html.includes('onCreate:versions=>y(versions'));
+ assert.ok(html.includes('previewVersions=hwpBilingualVersions'));
+});
