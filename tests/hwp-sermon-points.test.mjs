@@ -43,3 +43,32 @@ test('the library contains one actual Points presentation before any sermon is p
  const filter=runInNewContext(html.slice(html.indexOf('function hwpIsLibraryPresentation('),html.indexOf('function hwpRemoveServiceScriptures('))+';hwpIsLibraryPresentation');
  assert.equal(filter(p),true);
 });
+
+test('local scripture additions cannot regroup across the server-placed Sermon Title for one or multiple speakers',()=>{
+ const start=html.indexOf('function hwpApplyScriptureLayout(doc,serviceId)');
+ const end=html.indexOf('function hwpBookmarkEntries',start);
+ let expanded=0;
+ const run=new Function('hwpScriptureLayoutMode','hwpExpandAllScripture',html.slice(start,end)+';return hwpApplyScriptureLayout')(
+  ()=> 'separate', doc=>{expanded++;return doc}
+ );
+ const title={id:'title',presentationId:'one-title-deck',hwpScheduleSync:'sermon-title',hwpSermonTitleSlideId:'public-cue'};
+ const second={...title,id:'second',hwpSermonTitleSlideId:'second-cue'};
+ const heading={id:'sermon',header:'Sermon'};
+ const main={id:'main',hwpScheduleSync:'sermon'},reading={id:'other-verse',hwpScheduleSync:'sermon'},point={id:'point',hwpScheduleSync:'sermon'},addition={id:'quick-add'};
+ const deck={id:'one-title-deck',hwpSermonTitleServiceId:'schedule',slides:[
+  {id:'public-cue',enabled:true,hwpSermonTitleData:{hwpSermonTitleEn:'Title'}},
+  {id:'second-cue',enabled:true,hwpSermonTitleData:{hwpSermonTitleEn:'Title two'}}
+ ]};
+ for(const items of [[heading,title,reading,point,addition],[heading,main,title,reading,point,addition],[heading,main,title,reading,point,second,addition]]){
+  const doc={presentations:[deck],playlists:[{id:'service',hwpScheduleId:'schedule',items}]};
+  assert.equal(run(doc,'service'),doc);
+  assert.deepEqual(doc.playlists[0].items,items);
+ }
+ assert.equal(expanded,0);
+ const unpositioned={presentations:[deck],playlists:[{id:'service',hwpScheduleId:'schedule',items:[heading,main,reading,point,addition]}]};
+ assert.equal(run(unpositioned,'service'),unpositioned);
+ assert.equal(expanded,1,'normal workspace scripture layout stays available without an exact managed title');
+ const wrongService={presentations:[deck],playlists:[{id:'service',hwpScheduleId:'other',items:[heading,main,title,reading,point,addition]}]};
+ assert.equal(run(wrongService,'service'),wrongService);
+ assert.equal(expanded,2,'a title owned by another schedule cannot block normal grouping');
+});

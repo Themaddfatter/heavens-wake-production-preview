@@ -288,3 +288,41 @@ test('the unchanged update watcher detects a stale document after the title reco
  assert.equal((await run({documentRelease:release})).notices,0);
  for(const role of ['audience','stage'])assert.deepEqual(await run({documentRelease:prior,search:'?display='+role}),{notices:0,reloads:0,fetches:0});
 });
+
+test('legacy title order repair only qualifies the selected idle service and uses the existing non-taking sync',()=>{
+ const yes={id:'test',hwpScheduleId:'actual-date',items:[]},same={id:'s',header:'Sermon'};
+ const basics={groupHeaderId:'s',hwpSermonSpeakerId:'speaker'};
+ const title={...basics,id:'title',presentationId:'d',hwpScheduleSync:'sermon-title',hwpSermonTitleSlideId:'generated'};
+ const reading={...basics,id:'reading',presentationId:'verse',hwpScheduleSync:'sermon'};
+ const point={...basics,id:'point',presentationId:'point-deck',hwpScheduleSync:'sermon'};
+ const deck={id:'d',hwpSermonTitleServiceId:yes.hwpScheduleId,slides:[{id:'generated',enabled:true,hwpSermonTitleData:{hwpSermonTitleEn:'A real title'}}]};
+ const key=(rows,{main='',live={},broadcast={},owned=deck,service=yes}={})=>{
+  const p={...owned,slides:owned.slides.map(s=>({...s,hwpSermonTitleData:{...s.hwpSermonTitleData,hwpSermonMainScripture:main}}))};
+  return ctx.hwpSermonTitleOrderRepairKey({presentations:[p,{id:'point-deck',hwpSermonPoint:true}]},{...service,items:[same,...rows]},live,broadcast);
+ };
+ const expected='actual-date:title-order-1',main='Acts 2:38 (KJV)';
+ assert.equal(key([title,reading,point]),null,'already first with no designated Main');
+ assert.equal(key([reading,title,point]),expected,'body was placed before title without a Main');
+ assert.equal(key([title,reading,point],{main}),expected,'a Main exists before neither title nor body');
+ assert.equal(key([reading,title,point],{main}),null,'already Main then title then body');
+ assert.equal(key([reading,point,title],{main}),expected,'a known point before title is a legacy misorder');
+ const legacyAggregate={...basics,id:'all',hwpAllScriptureSources:[{row:reading,presentation:{}},{row:point,presentation:{hwpSermonPoint:true}}]};
+ assert.equal(key([legacyAggregate,title],{main}),expected,'old aggregate crosses the known title boundary');
+ assert.equal(key([reading,{...title,hwpSermonTitleOrderVersion:1}],{main:''}),null);
+ assert.equal(key([reading,title],{live:{slideId:'live',presentationId:'d'}}),expected,'preview-only title badge does not block safe repair');
+ assert.equal(key([legacyAggregate,title],{main,live:{slideId:'live',hwpServiceItemId:'all'}}),null,'preview cue inside a legacy aggregate stays pinned');
+ assert.equal(key([reading,title],{live:{slideId:'live',audienceOn:true}}),null,'any active public output blocks migration');
+ assert.equal(key([reading,title],{live:{slideId:'live',stageOn:true}}),null,'any stage output blocks migration');
+ assert.equal(key([reading,title],{broadcast:{status:'live'}}),null,'streaming blocks migration');
+ assert.equal(key([reading,title],{broadcast:{recording:true}}),null,'recording blocks migration');
+ assert.equal(key([reading,title],{owned:{...deck,hwpSermonTitleServiceId:'different'}}),null);
+ assert.equal(key([{...reading,hwpSermonSpeakerId:'other'},title]),null,'another speaker body is not this title order');
+ const action=html.slice(html.indexOf('function HwpSermonTitleButton'),html.indexOf('function Kt(e)',html.indexOf('function HwpSermonTitleButton')));
+ assert.match(action,/hwpRequestedSermonTitleOrderRepairs\.add\(legacyOrderKey\);\s*void syncTitle\(false,legacyOrderKey\);/);
+ const syncStart=action.indexOf('async function syncTitle(');
+ const sync=action.slice(syncStart,action.indexOf('l.useEffect(',syncStart));
+ assert.match(sync,/action:"syncSermonTitle"/);
+ assert.match(sync,/orderKey\?\{repairOrder:true\}:\{\}/);
+ assert.match(sync,/result\?\.skipped==="service-live"[\s\S]*?hwpRequestedSermonTitleOrderRepairs.delete\(orderKey\)/);
+ assert.doesNotMatch(sync,/type:"trigger"/);
+});
