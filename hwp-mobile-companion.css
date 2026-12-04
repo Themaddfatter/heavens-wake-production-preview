@@ -153,3 +153,21 @@ html.hwp-mobile-edge .hwp-access-shell{box-sizing:border-box;padding-top:var(--h
  .hwp-mobile-header>.hwp-mobile-modes{grid-column:1/-1;grid-row:2;justify-self:start}
  .hwp-mobile-head-end>.hwp-sticky-load-error{font-size:11px;line-height:1.2;max-width:76px}
 }
+
+/* Keep the safe area and header on one opaque surface. The separate startup
+   strip is unnecessary once the workspace has painted its padded header. */
+html.hwp-mobile-edge.hwp-mobile-active,
+html.hwp-mobile-edge.hwp-mobile-active body,
+html.hwp-mobile-edge.hwp-mobile-active #root{
+ height:100%;height:100dvh;min-height:0;margin:0;overflow:hidden;
+}
+html.hwp-mobile-edge.hwp-mobile-active #hwp-native-top{display:none}
+html.hwp-mobile-edge.hwp-mobile-active .hwp-mobile-companion>.hwp-mobile-header{
+ background-color:var(--hwp-native-chrome,#202328);
+ background-image:none;box-shadow:none;opacity:1;mix-blend-mode:normal;
+ filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+html.hwp-mobile-edge.hwp-mobile-active .hwp-mobile-companion>.hwp-mobile-header::before,
+html.hwp-mobile-edge.hwp-mobile-active .hwp-mobile-companion>.hwp-mobile-header::after{
+ content:none;display:none;
+}
