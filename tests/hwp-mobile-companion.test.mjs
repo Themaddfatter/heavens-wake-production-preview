@@ -106,7 +106,7 @@ test('mobile viewport fills the status-bar area without changing desktop or outp
   assert.equal(attrs.content?.includes('viewport-fit=cover')??false,want);
  }
  assert.match(html,/content="width=device-width,initial-scale=1\.0,viewport-fit=auto"/);
- assert.match(html,/status-bar-style.*content="black-translucent"/);
+ assert.doesNotMatch(html,/apple-mobile-web-app-status-bar-style|black-translucent/);
  assert.match(css,/html\.hwp-mobile-edge,html\.hwp-mobile-edge body\{\s*background-color:var\(--hwp-native-chrome,#202328\)/);
  assert.match(css,/html\.hwp-mobile-edge #hwp-native-top\{[\s\S]*?height:var\(--hwp-safe-top\)/);
  assert.match(css,/padding-top:calc\(8px \+ var\(--hwp-safe-top\)\)/);
@@ -194,13 +194,20 @@ test('mobile branding matches HWW without a frame or cached old sizing',()=>{
  assert.match(source,/\.hwp-mobile-header>img\{display:block;width:112px;height:56px;[^}]*background:transparent;border:0;border-radius:0/);
  assert.match(source,/@media\(max-width:620px\), \(pointer:coarse\) and \(max-width:950px\) and \(max-height:550px\)\{\s*\.hwp-mobile-header>img\{width:88px;height:44px\}/);
  assert.match(source,/@media\(max-width:374px\)\{[^]*?\.hwp-mobile-header>\.hwp-mobile-modes\{grid-column:1\/-1;grid-row:2/);
- assert.match(html,/href="\.\/hwp-mobile-companion\.css\?v=12-solid-mobile-header"/);
+ assert.match(html,/href="\.\/hwp-mobile-companion\.css\?v=13-native-top-edge"/);
 });
 
 test('mobile workspace uses one opaque safe-area and header surface',()=>{
  const source=readFileSync(new URL('../hwp-mobile-companion.css',import.meta.url),'utf8');
  assert.match(source,/html\.hwp-mobile-edge\.hwp-mobile-active #root\{[^}]*100dvh;[^}]*overflow:hidden/);
  assert.match(source,/html\.hwp-mobile-edge\.hwp-mobile-active #hwp-native-top\{display:none\}/);
- assert.match(source,/html\.hwp-mobile-edge\.hwp-mobile-active \.hwp-mobile-companion>\.hwp-mobile-header\{\s*background-color:var\(--hwp-native-chrome,#202328\);[^}]*opacity:1;[^}]*backdrop-filter:none/);
+ assert.match(source,/html\.hwp-mobile-edge\.hwp-mobile-active \.hwp-mobile-companion>\.hwp-mobile-header\{[^}]*background-color:var\(--hwp-native-chrome,#202328\);[^}]*opacity:1;[^}]*backdrop-filter:none/);
  assert.match(source,/\.hwp-mobile-header::after\{\s*content:none;display:none/);
+});
+
+test('installed iOS sees a full-width fixed header with room for the safe area',()=>{
+ const source=readFileSync(new URL('../hwp-mobile-companion.css',import.meta.url),'utf8');
+ assert.match(source,/\.hwp-mobile-header\{\s*position:fixed;top:0;left:0;right:0;width:100%;height:var\(--hwp-mobile-header-height\)/);
+ assert.match(source,/--hwp-mobile-header-height:calc\(var\(--hwp-mobile-header-content-height\) \+ 17px \+ var\(--hwp-safe-top\)\);\s*padding-top:var\(--hwp-mobile-header-height\)/);
+ assert.match(source,/@media\(max-width:374px\)\{\s*html\.hwp-mobile-edge \.hwp-mobile-companion\{--hwp-mobile-header-content-height:93px/);
 });

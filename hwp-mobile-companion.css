@@ -126,7 +126,7 @@ html.hwp-mobile-edge{
  --hwp-safe-top:env(safe-area-inset-top,0px);
 }
 html.hwp-mobile-edge #hwp-native-top{
- display:block;position:fixed;top:0;left:0;right:0;height:var(--hwp-safe-top);
+ display:block;position:fixed;top:0;left:0;right:0;height:max(12px,var(--hwp-safe-top));
  background-color:var(--hwp-native-chrome,#202328);
  opacity:1;filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
  pointer-events:none;z-index:10001;
@@ -162,7 +162,20 @@ html.hwp-mobile-edge.hwp-mobile-active #root{
  height:100%;height:100dvh;min-height:0;margin:0;overflow:hidden;
 }
 html.hwp-mobile-edge.hwp-mobile-active #hwp-native-top{display:none}
+/* The opaque fixed header is the iOS top-edge sample; content begins below it. */
+html.hwp-mobile-edge .hwp-mobile-companion{
+ --hwp-mobile-header-content-height:56px;
+ --hwp-mobile-header-height:calc(var(--hwp-mobile-header-content-height) + 17px + var(--hwp-safe-top));
+ padding-top:var(--hwp-mobile-header-height);
+}
+@media(max-width:620px), (pointer:coarse) and (max-width:950px) and (max-height:550px){
+ html.hwp-mobile-edge .hwp-mobile-companion{--hwp-mobile-header-content-height:44px}
+}
+@media(max-width:374px){
+ html.hwp-mobile-edge .hwp-mobile-companion{--hwp-mobile-header-content-height:93px}
+}
 html.hwp-mobile-edge.hwp-mobile-active .hwp-mobile-companion>.hwp-mobile-header{
+ position:fixed;top:0;left:0;right:0;width:100%;height:var(--hwp-mobile-header-height);z-index:5;
  background-color:var(--hwp-native-chrome,#202328);
  background-image:none;box-shadow:none;opacity:1;mix-blend-mode:normal;
  filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
