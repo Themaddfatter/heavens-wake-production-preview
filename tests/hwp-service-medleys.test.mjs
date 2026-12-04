@@ -622,7 +622,7 @@ test("episode dividers show at the first true later speaker row and disappear wh
  const header={id:"permanent-sermon",permanentHeaderKey:"sermon",header:"Sermon",bgColor:"#ae745f",serviceZone:"inside"};
  const manage=(id,speakerPosition,hwpSermonSpeakerId,kind="sermon")=>({id,presentationId:id,groupHeaderId:header.id,speakerPosition,hwpSermonSpeakerId,hwpScheduleSync:kind,serviceZone:"inside"});
  const a=manage("speaker-1-title",1,"speaker-1","sermon-title");
- const b=manage("speaker-2-main",2,"speaker-2"),bTitle=manage("speaker-2-title",2,"speaker-2","sermon-title");
+ const b={...manage("speaker-2-main",2,"speaker-2"),hwpSermonMainScripture:true},bTitle=manage("speaker-2-title",2,"speaker-2","sermon-title");
  const d=manage("speaker-4-title",4,"speaker-4","sermon-title"),dPoint=manage("speaker-4-point",4,"speaker-4");
  const template={id:"original-untouched",presentationId:"original",hwpThemePresentationKey:"title",groupHeaderId:header.id};
  const normal={id:"manual-slide",groupHeaderId:header.id,speakerPosition:3,hwpSermonSpeakerId:"not-managed",presentationId:"native-manual"};
@@ -699,4 +699,31 @@ test("removing a generated title never clears an already-live cue or retains ext
  const unrelated={...pointer,slideId:original.id};
  assert.equal(hold(unrelated,{presentations:[first]},[]),unrelated,"no unrelated cue injected into local output state");
  assert.equal(resolve(next,{...live,slideId:null}),retained,"normal operator clear/take still has its original behavior");
+});
+
+test("out-of-order shared title rows render inside their own speaker sections after explicit raw and combined Main Scripture",()=>{
+ const header={id:"sermon",header:"Sermon",permanentHeaderKey:"sermon"};
+ const base=(id,n,kind="sermon")=>({id,presentationId:id,groupHeaderId:header.id,hwpScheduleSync:kind,hwpSermonSpeakerId:"speaker-"+n,speakerPosition:n});
+ const main1={...base("main-1",1),hwpSermonMainScripture:true},p1=base("point-1",1),v1=base("verse-1",1);
+ const main2={id:"main-2",presentationId:"main-2",groupHeaderId:header.id,hwpAllScriptureSources:[{row:{...base("main2-a",2),hwpSermonMainScripture:true}},{row:{...base("main2-b",2),hwpSermonMainScripture:true}}]},p2=base("point-2",2);
+ const main4={...base("main-4",4),hwpSermonMainScripture:true},v4=base("verse-4",4);
+ const title=n=>({...base("title-"+n,n,"sermon-title"),presentationId:"shared-title",hwpSermonTitleSlideId:"cue-"+n});
+ const t1=title(1),t2=title(2),t4=title(4);
+ const manual={id:"manual",presentationId:"manual-note",groupHeaderId:header.id};
+ const misplaced=[header,t1,main1,manual,p1,v1,main2,p2,main4,v4,t2,t4];
+ const service={hwpSchedulePublished:true,items:misplaced};
+ const ordered=ctx.hwpOrderPresenterSermonRows(service,misplaced);
+ const ids=rows=>Array.from(rows,r=>r.id);
+ assert.deepEqual(ids(ordered),[header.id,main1.id,t1.id,manual.id,p1.id,v1.id,main2.id,t2.id,p2.id,main4.id,t4.id,v4.id]);
+ assert.equal(ordered[3],manual,"manual slot position is unchanged");
+ assert.deepEqual(ids(service.items),ids(misplaced),"read-only projection never updates underlying workspace");
+ assert.equal(ctx.hwpOrderPresenterSermonRows(service,ordered),ordered);
+ const rows=ctx.hwpWithTemporarySermonHeaders(service,misplaced);
+ assert.deepEqual(Array.from(rows,x=>x.temporarySermonDivider?x.header:x.id),[header.id,main1.id,t1.id,manual.id,p1.id,v1.id,"Sermon 2",main2.id,t2.id,p2.id,"Sermon 4",main4.id,t4.id,v4.id]);
+ const deck={id:"shared-title",slides:[{id:"authored"},{id:"cue-1"},{id:"cue-2"},{id:"cue-4"}]};
+ const begin=html.indexOf("function hwpServiceRowPermitsSlide("),end=html.indexOf("function hwpSermonRows(",begin);
+ const cueRows=new Function(html.slice(begin,end)+"\nfunction Ce(p){return p.slides.map((slide,index)=>({slide,index}));}\nreturn hwpServiceRowCues;")();
+ assert.deepEqual(Array.from(rows.filter(r=>r.hwpScheduleSync==="sermon-title"),r=>cueRows(deck,r).map(c=>[c.slide.id,c.index])),[[["cue-1",1]],[["cue-2",2]],[["cue-4",3]]]);
+ assert.ok(html.includes("a=hwpOrderPresenterSermonRows(i,")&&html.includes("withSermonHeaders:hwpWithTemporarySermonHeaders"));
+ assert.ok(readFileSync(new URL("../sync-staging/hwp-mobile-companion.mjs",import.meta.url),"utf8").includes("const rows=orderSermonRows(service,"));
 });

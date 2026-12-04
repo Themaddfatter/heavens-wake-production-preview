@@ -12,6 +12,7 @@ for(const name of ['hwpLabelFields','hwpIsLibraryPresentation']){
  vm.runInContext(html.slice(begin,finish),ctx);
 }
 ctx.Ce=p=>p.slides.map((slide,index)=>({slide,index}));
+{const start=html.indexOf("function hwpViewManagedSermonSources(");const stop=html.indexOf("function hwpViewMainSermonScripture(",start);vm.runInContext(html.slice(start,stop),ctx);}
 vm.runInContext(html.slice(start,end),ctx);
 test('only the editable bilingual title template remains',()=>{
  const themes=ctx.hwpEnsureSermonTitleThemes([]);
@@ -325,4 +326,25 @@ test('legacy title order repair only qualifies the selected idle service and use
  assert.match(sync,/orderKey\?\{repairOrder:true\}:\{\}/);
  assert.match(sync,/result\?\.skipped==="service-live"[\s\S]*?hwpRequestedSermonTitleOrderRepairs.delete\(orderKey\)/);
  assert.doesNotMatch(sync,/type:"trigger"/);
+});
+
+test("title shortcut selects the current speaker from an exact service row and Stage does not preview another speaker's title",()=>{
+ const deck={id:"title-deck",slides:[
+  {id:"1",enabled:true,hwpSermonTitleData:{hwpSermonTitleEn:"First"}},
+  {id:"2",enabled:true,hwpSermonTitleData:{hwpSermonTitleEn:"Second"}},
+  {id:"4",enabled:true,hwpSermonTitleData:{hwpSermonTitleEn:"Fourth"}}
+ ]};
+ const title=(n)=>({id:"title-row-"+n,presentationId:deck.id,hwpScheduleSync:"sermon-title",hwpSermonTitleSlideId:String(n),hwpSermonSpeakerId:"speaker-"+n,speakerPosition:n});
+ const main={id:"main-row",hwpAllScriptureSources:[{row:{hwpSermonSpeakerId:"speaker-2"}}]};
+ const service={hwpScheduleId:"scope",items:[title(4),title(2),main,title(1)]},doc={presentations:[deck],playlists:[service]};
+ assert.equal(ctx.hwpSermonTitleButtonTarget(doc,service).slideId,"1");
+ assert.equal(ctx.hwpSermonTitleButtonTarget(doc,service,"main-row").slideId,"2");
+ assert.equal(ctx.hwpSermonTitleButtonTarget(doc,service,"title-row-4").slideId,"4");
+ const a=html.indexOf("function hwpIsScopedLiveSermonTitle("),b=html.indexOf("function Oe(e)",a);
+ const scoped=new Function(html.slice(a,b)+";return hwpIsScopedLiveSermonTitle;")();
+ const live={presentationId:deck.id,slideId:"2",hwpScheduleId:"scope",hwpServiceItemId:"title-row-2"};
+ assert.equal(scoped(doc,live),true);
+ assert.equal(scoped(doc,{...live,slideId:"4"}),false);
+ assert.equal(scoped(doc,{...live,hwpScheduleId:"not-scope"}),false);
+ assert.match(html,/u=r&&!hwpIsScopedLiveSermonTitle\(t,n\)\?/);
 });
