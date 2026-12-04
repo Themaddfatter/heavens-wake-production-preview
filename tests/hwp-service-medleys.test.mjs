@@ -544,7 +544,7 @@ test("center multiview hides only headers outside the service boundaries",()=>{
  const playlist={items:[{id:"before-header",header:"Before",serviceZone:"before"},{id:"before-slide",presentationId:"a",serviceZone:"before"},{id:"inside-header",header:"Praise Song 1",serviceZone:"inside"},{id:"inside-slide",presentationId:"b",serviceZone:"inside"},{id:"after-header",header:"After",serviceZone:"after"},{id:"after-slide",presentationId:"c",serviceZone:"after"}]};
  assert.deepEqual(rows(playlist).map(row=>row.id),["before-slide","__start","inside-header","inside-slide","__end","after-slide"]);
  assert.equal(playlist.items.length,6);
- assert.ok(html.includes("hwpRenderMedleyGroups(!all?singleMedley:hwpCenterMultiviewRows(pl)"));
+ assert.ok(html.includes("hwpRenderMedleyGroups(!all?singleMedley:hwpWithTemporarySermonHeaders(pl,hwpCenterMultiviewRows(pl)"));
 });
 
 test('selecting an outside header or presentation switches to single view and returning inside restores auto',()=>{
@@ -616,4 +616,87 @@ test("cloud-published Sermon Title survives a recurring Service Theme rebuild an
  assert.equal(withPositions.items.some(r=>r.presentationId===shared.id),false);
  assert.deepEqual(Array.from(titleRows,r=>getCues(sharedDeck,r)[0].slide.id),[backendSlide.id,secondSlide.id]);
  assert.equal(ctx.hwpApplyServiceThemeToPlaylist(withPositions,theme,[shared,sharedDeck,{id:"unrelated-template"}]),withPositions);
+});
+
+test("episode dividers show at the first true later speaker row and disappear when unpublishing a speaker or the service",()=>{
+ const header={id:"permanent-sermon",permanentHeaderKey:"sermon",header:"Sermon",bgColor:"#ae745f",serviceZone:"inside"};
+ const manage=(id,speakerPosition,hwpSermonSpeakerId,kind="sermon")=>({id,presentationId:id,groupHeaderId:header.id,speakerPosition,hwpSermonSpeakerId,hwpScheduleSync:kind,serviceZone:"inside"});
+ const a=manage("speaker-1-title",1,"speaker-1","sermon-title");
+ const b=manage("speaker-2-main",2,"speaker-2"),bTitle=manage("speaker-2-title",2,"speaker-2","sermon-title");
+ const d=manage("speaker-4-title",4,"speaker-4","sermon-title"),dPoint=manage("speaker-4-point",4,"speaker-4");
+ const template={id:"original-untouched",presentationId:"original",hwpThemePresentationKey:"title",groupHeaderId:header.id};
+ const normal={id:"manual-slide",groupHeaderId:header.id,speakerPosition:3,hwpSermonSpeakerId:"not-managed",presentationId:"native-manual"};
+ const archived={id:"archive",hwpSchedulePublished:false,items:[header,a,b,bTitle,d,dPoint,template]};
+ const active={...archived,id:"active",hwpSchedulePublished:true,items:[header,template,a,normal,b,bTitle,d,dPoint]};
+ const available=new Set(active.items.map(r=>r.presentationId).filter(Boolean));
+ const render=rows=>Array.from(rows,x=>x.temporarySermonDivider?x.header:x.id);
+ const observed=ctx.hwpWithTemporarySermonHeaders(active,active.items,available);
+ assert.deepEqual(render(observed),[header.id,template.id,a.id,normal.id,"Sermon 2",b.id,bTitle.id,"Sermon 4",d.id,dPoint.id]);
+ assert.equal(observed.find(r=>r.temporarySermonDivider).bgColor,header.bgColor);
+ assert.equal(observed.find(r=>r.temporarySermonDivider).presentationId,undefined,"divider can never become a presentation cue");
+ assert.equal(active.items.length,8,"never changes the canonical queue");
+ assert.ok(!active.items.some(r=>r.temporarySermonDivider));
+ const unpublish2={...active,items:active.items.filter(r=>r.hwpSermonSpeakerId!=="speaker-2")};
+ assert.deepEqual(render(ctx.hwpWithTemporarySermonHeaders(unpublish2,unpublish2.items,available)),[header.id,template.id,a.id,normal.id,"Sermon 4",d.id,dPoint.id]);
+ const staleEnd=ctx.hwpWithTemporarySermonHeaders(archived,archived.items,available);
+ assert.equal(staleEnd,archived.items,"old detached rows cannot emit temporary dividers after archive");
+ const ended={...archived,items:[header,template]};
+ assert.deepEqual(render(ctx.hwpWithTemporarySermonHeaders(ended,ended.items)),[header.id,template.id],"original Theme item stays singular");
+ const sourceMissing=new Set([...available].filter(id=>id!==b.presentationId));
+ assert.deepEqual(render(ctx.hwpWithTemporarySermonHeaders(active,active.items.filter(r=>r.id!==b.id),sourceMissing)).slice(4,6),["Sermon 2",bTitle.id],"first actually visible cue gets the divider");
+ const component=html.slice(html.indexOf("function HwpTemporarySermonHeading("),html.indexOf("function hwpServiceSortMedleyMembers("));
+ assert.doesNotMatch(component,/dispatch|onClick|onContextMenu|draggable/);
+ assert.match(html,/item\.temporarySermonDivider\)return M\.jsx\(HwpTemporarySermonHeading/);
+});
+
+test("HWP service dropdown orders by exact startAt across offsets without changing active service or archived eligibility",()=>{
+ const fixture=[
+  {id:"manual-first",name:"Manual A"},
+  {id:"fri-late",hwpScheduleId:"late",hwpScheduleDay:"2026-12-04",name:"Friday English"},
+  {id:"tomorrow",hwpScheduleId:"sat",hwpScheduleDay:"2026-12-05",name:"Saturday"},
+  {id:"unpublished",hwpScheduleId:"draft",hwpScheduleDay:"2026-12-04",hwpSchedulePublished:false,name:"Draft"},
+  {id:"fri-early",hwpScheduleId:"early",hwpScheduleDay:"2026-12-04",name:"Friday Spanish"},
+  {id:"fri-same",hwpScheduleId:"tie",hwpScheduleDay:"2026-12-04",name:"Friday Other"},
+  {id:"unknown-time",hwpScheduleId:"unknown",hwpScheduleDay:"2026-12-05",name:"Untimed"},
+  {id:"past",hwpScheduleId:"past",hwpScheduleDay:"2026-12-03",name:"Old"},
+  {id:"manual-last",name:"Manual B"}
+ ];
+ const times=upcoming.hwpServiceStartTimes([
+  {id:"early",startAt:"2026-12-04T10:00:00-08:00",audienceOn:true},
+  {id:"late",startAt:"2026-12-04T19:15:00Z"},
+  {id:"tie",startAt:"2026-12-04T13:15:00-06:00"},
+  {id:"sat",startAt:"2026-12-05T09:30:00-08:00"},
+  {id:"unknown",startAt:"2026-12-05T08:00:00"},
+  {id:"draft",startAt:"2026-12-04T08:00:00-08:00"}
+ ]);
+ assert.equal(times.get("early"),Date.parse("2026-12-04T18:00:00Z"));
+ assert.equal(times.get("late"),times.get("tie"));
+ assert.equal(times.has("unknown"),false,"an absent time zone must not be guessed");
+ const visible=upcoming.hwpVisibleServices(fixture,"2026-12-04");
+ const sorted=at=>Array.from(upcoming.hwpSortServiceDropdown(visible,times,Date.parse(at)),s=>s.id);
+ assert.deepEqual(sorted("2026-12-04T17:00:00Z"),["fri-early","fri-late","fri-same","tomorrow","unknown-time","manual-first","manual-last"]);
+ assert.deepEqual(sorted("2026-12-04T18:30:00Z"),["fri-late","fri-same","tomorrow","unknown-time","fri-early","manual-first","manual-last"]);
+ assert.equal(upcoming.hwpActiveService(fixture,"fri-early","2026-12-04"),fixture[4],"sort never resets the selected ID");
+ assert.deepEqual(Array.from(upcoming.hwpSortServiceDropdown(visible,new Map()),s=>s.id).slice(0,4),["fri-late","fri-early","fri-same","tomorrow"],"stable date-only fallback");
+ assert.ok(!Array.from(visible,s=>s.id).includes("past")&&!Array.from(visible,s=>s.id).includes("unpublished"));
+});
+
+test("removing a generated title never clears an already-live cue or retains extra titles in the service queue",()=>{
+ const from=html.indexOf("function hwpResolveLivePresentation("),to=html.indexOf("function Oe(e)",from);
+ const {resolve,hold}=new Function(html.slice(from,to)+";return {resolve:hwpResolveLivePresentation,hold:hwpHoldRemovedLiveSermonTitle}")();
+ const group={id:"g",name:"Sermon Title"},original={id:"template",groupId:group.id},cue={id:"generated",groupId:group.id,hwpSermonTitleData:{hwpSermonTitleEn:"The sermon"}};
+ const first={id:"deck",groups:[group],slides:[original,cue,{...cue,id:"later"}]};
+ const pointer={slideId:cue.id,presentationId:first.id,hwpServiceItemId:"speaker-2",cueIndex:3,audienceOn:true};
+ const retained={...first,slides:[original]},next=[retained];
+ const live=hold(pointer,{presentations:[first]},next);
+ assert.equal(live.presentationId,pointer.presentationId);assert.equal(live.slideId,pointer.slideId);assert.equal(live.cueIndex,pointer.cueIndex);
+ assert.equal(live.hwpServiceItemId,pointer.hwpServiceItemId);assert.equal(live.audienceOn,true);
+ assert.equal(resolve(next,live).slides[0],cue);
+ assert.equal(resolve(next,live).slides.length,1,"do not hold later titles");
+ assert.equal(next[0],retained);assert.deepEqual(retained.slides,[original]);
+ assert.equal(resolve([first],pointer),first);
+ assert.equal(hold(pointer,{presentations:[first]},[first]),pointer,"leave still-published live cue alone");
+ const unrelated={...pointer,slideId:original.id};
+ assert.equal(hold(unrelated,{presentations:[first]},[]),unrelated,"no unrelated cue injected into local output state");
+ assert.equal(resolve(next,{...live,slideId:null}),retained,"normal operator clear/take still has its original behavior");
 });

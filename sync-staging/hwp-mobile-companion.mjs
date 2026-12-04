@@ -45,7 +45,7 @@ export function commandFeedback(status,command,now=Date.now()) {
  if(result?.id===command.id&&['rejected','expired'].includes(result.status)||now>=command.expiresAt)return 'rejected';
  return null;
 }
-export function createMobileCompanion({h,React,boot,visibleServices,cues,renderCue,lookupScripture,buildLookup,Chat,Sticky,Icon,accentInk,translations,signOut,cachePreferences}) {
+export function createMobileCompanion({h,React,boot,visibleServices,sortServices=(services=>services),startTimes=(()=>new Map()),withSermonHeaders=((service,rows)=>rows),cues,renderCue,lookupScripture,buildLookup,Chat,Sticky,Icon,accentInk,translations,signOut,cachePreferences}) {
  const {useState,useEffect,useRef,useMemo}=React;
  const labels={
   en:{addToService:'Add to Service',addedToService:'Added to service on production computer',alreadyAdded:'In service',screens:'Output screens',audience:'Audience screen',stage:'Stage screen',screenOn:'On',screenOff:'Off',screenUnavailable:'Open the matching service on the updated production computer.',appearance:'Appearance',light:'Light',dark:'Dark',accent:'Accent color',savingAppearance:'Saving appearance…',savedAppearance:'Appearance saved',appearanceError:'Appearance applied here. Cloud save failed; retry.',presenter:'Presenter',livestream:'Livestream',mixer:'Sound Mixer',settings:'Settings',service:'Service',presentation:'Presentation',preview:'Active cue preview',lookup:'Quick lookup',slides:'Slides',song:'Song',scripture:'Scripture',search:'Search songs',reference:'Scripture reference',find:'Find',none:'No published services',choose:'Choose a presentation',connected:'Receiver connected',disconnected:'Receiver not connected',checking:'Checking receiver…',unknown:'Receiver status unavailable',notLive:'Audience off',on:'Audience on',noCue:'No active song cue reported',readOnly:'Preview only · remote action not yet supported',unavailable:'Remote connection is not available in this build. Use the production computer for live controls.',close:'Close',logout:'Sign out',loading:'Loading shared library…',refresh:'Refresh',empty:'No matches',sent:'Request sent; waiting for receiver',applied:'Receiver confirmed',rejected:'Receiver rejected or command expired',failed:'Could not send cue',language:'Language',size:'Slide size',noWorkspace:'Shared workspace is not initialized',lookupNote:'Tap a slide to send it live without adding it to the service.',pending:'Sending…',retry:'Retry',control:'Control',grid:'Grid',cameras:'Camera views',noCameras:'No camera views configured',program:'Program',previewCamera:'Preview',noVideo:'Remote video feed not connected',cameraNote:'These are saved camera views, not live feeds. Camera switching requires a connected production receiver.',mixerConnection:'Yamaha QL1 connection',mixerOffline:'Console bridge not connected',mixerNote:'Live faders, meters and CUE require the production mixer bridge. No console commands are sent from this device.',syncError:'Shared library update failed; showing last loaded data.',noService:'Select a published service'},
@@ -107,13 +107,32 @@ export function createMobileCompanion({h,React,boot,visibleServices,cues,renderC
    void pollLibrary();
    return()=>{alive=false;clearTimeout(timer);clearTimeout(signalTimer);stopSignal()};
   },[refresh]);
-  const services=visibleSchedules(doc,visibleServices),service=selectAvailable(services,serviceId);
+  const [schedule,setSchedule]=useState(()=>({times:new Map(),now:Date.now()}));
+ const availableServices=visibleSchedules(doc,visibleServices),service=selectAvailable(availableServices,serviceId),services=sortServices(availableServices,schedule.times,schedule.now);
   const rows=(service?.items||[]).filter(r=>r.header||doc?.presentations?.some(p=>p.id===r.presentationId));
   const presentations=rows.filter(r=>!r.header),row=selectAvailable(presentations,rowId);
   const p=doc?.presentations?.find(p=>p.id===row?.presentationId);
   const slideCues=p?cues(p,row,language):[];
   const sid=service?.hwpScheduleId||'';
-  useEffect(()=>{if(serviceId||!doc||!request.current)return;let alive=true,timer;async function discover(){try{const result=await request.current({action:'worshipControlMobileServices'});if(!alive)return;const capable=(result.services||[]).filter(s=>s.online&&s.lookupCapable);const best=capable.find(s=>s.audienceOn)||capable[0];const match=services.find(s=>s.hwpScheduleId===best?.id);if(match){setServiceId(old=>old||match.id);return}}catch{}if(alive)timer=setTimeout(discover,5000)}void discover();return()=>{alive=false;clearTimeout(timer)}},[doc,serviceId]);
+  const scheduleList=availableServices.map(service=>service.id).join("|");
+  useEffect(()=>{
+   if(!doc||!request.current)return;
+   let alive=true,timer;
+   async function discover(){
+    try{
+     if(!document.hidden){
+      const result=await request.current({action:'worshipControlMobileServices'});
+      if(!alive)return;
+      setSchedule({times:startTimes(result.services),now:Date.now()});
+      if(!serviceId){
+       const capable=(result.services||[]).filter(s=>s.online&&s.lookupCapable),best=capable.find(s=>s.audienceOn)||capable[0],match=availableServices.find(s=>s.hwpScheduleId===best?.id);
+       if(match)setServiceId(old=>old||match.id);
+      }
+     }
+    }catch{}finally{if(alive)timer=setTimeout(discover,serviceId?60000:5000)}
+   }
+   void discover();return()=>{alive=false;clearTimeout(timer)};
+  },[!!doc,scheduleList,serviceId]);
   useEffect(()=>{let alive=true,timer;generation.current++;setStatus(null);setStatusError(false);setFeedback('');setCommand(null);lock.current=false;if(!sid)return;
     async function poll(){try{let result;try{result=await request.current({action:'worshipControlMobileStatus',serviceId:sid})}catch(error){if(error?.code!=='functions/invalid-argument')throw error;result=await request.current({action:'worshipControlStatus',serviceId:sid})}if(alive){setStatus(old=>{const next={...result,serviceId:sid};return sameMobileStatus(old,next)?old:next});setStatusError(false)}}catch{if(alive){setStatusError(true)}}finally{if(alive)timer=setTimeout(poll,1200)}}
     void poll();return()=>{alive=false;clearTimeout(timer)}
@@ -186,7 +205,7 @@ export function createMobileCompanion({h,React,boot,visibleServices,cues,renderC
   function selectRow(id){setRowId(id);setTab('slides')}
   function selectService(id){if(id===sid||id===service?.id)return;generation.current++;setServiceId(id);setRowId('');setSelectedTile('');setTab('slides')}
   const picker=h('select',{'aria-label':L.presentation,value:row?.id||'',onChange:e=>selectRow(e.target.value)},...(presentations.length?presentations.map(r=>h('option',{key:r.id,value:r.id},doc.presentations.find(p=>p.id===r.presentationId)?.name||r.id)):[h('option',{value:''},L.choose)]));
-  const serviceList=h('aside',{className:'hwp-mobile-setlist'},h('h2',null,L.presentation),...rows.map(r=>r.header?h('div',{key:r.id,className:'hwp-mobile-section',style:{background:r.bgColor||undefined,color:r.fontColor||undefined}},r.header):btn(doc.presentations.find(p=>p.id===r.presentationId)?.name||r.id,()=>selectRow(r.id),{key:r.id,className:'hwp-mobile-row'+(row?.id===r.id?' selected':''),'aria-pressed':row?.id===r.id})));
+  const serviceList=h('aside',{className:'hwp-mobile-setlist'},h('h2',null,L.presentation),...withSermonHeaders(service,rows,new Set((doc?.presentations||[]).map(p=>p.id))).map(r=>r.header?h('div',{key:r.id,className:'hwp-mobile-section',...(r.temporarySermonDivider?{role:'heading','aria-level':3}:{}),style:{background:r.bgColor||undefined,color:r.fontColor||undefined}},r.header):btn(doc.presentations.find(p=>p.id===r.presentationId)?.name||r.id,()=>selectRow(r.id),{key:r.id,className:'hwp-mobile-row'+(row?.id===r.id?' selected':''),'aria-pressed':row?.id===r.id})));
   const preview=h('section',{className:'hwp-mobile-preview'},h('div',{className:'hwp-mobile-caption'},h('strong',null,L.preview),h('span',null,activeP?.name||'')),h('div',{className:'hwp-mobile-artboard'},activeCue?renderCue(doc,activeP,activeCue):h('span',null,L.noCue)));
   const slideGrid=h('section',{className:'hwp-mobile-slides'},h('div',{className:'hwp-mobile-caption'},h('strong',null,p?.name||L.choose),h('label',null,L.size,' ',h('input',{type:'range',min:120,max:260,step:10,value:size,onChange:e=>setSize(Number(e.target.value))}))),h('div',{className:'hwp-mobile-slide-grid',style:{'--hwp-mobile-tile':size+'px'}},...slideCues.map(c=>{const target={itemId:row.id,presentationId:p.id,slideId:c.slide.id,cueIndex:c.index},live=sameCue(active,target)||sameLookup(liveLookup,{kind:'service',...target}),enabled=status?.serviceId===sid&&(remoteCue(status,target)||status.online&&status.lookupCapable&&c.slide.enabled!==false),color=(doc.labels||[]).find(l=>String(l.name).toLowerCase()===String(c.group.name).toLowerCase())?.color||c.group.color;return btn(h('span',{className:'hwp-mobile-slide-content'},h('span',{className:'hwp-mobile-artboard'},renderCue(doc,p,c),live&&h('span',{className:'live-tag hwp-mobile-live-tag'},'LIVE'),tap?.rowId===row.id&&tap.index===c.index&&h('span',{key:tap.sequence,className:'hwp-mobile-tap-flash','aria-hidden':true})),h('span',{className:'hwp-mobile-slide-label',style:color?{background:color,color:accentInk(color)}:undefined},c.group.name)),()=>take(c),{key:c.index,className:'hwp-mobile-slide'+(live?' live':'')+(selectedTile==='service:'+row.id+':'+c.index?' selected':''),'aria-disabled':!enabled||!!command||feedback==='pending','aria-label':c.group.name+(enabled?'':': '+L.readOnly),title:enabled?c.group.name:L.readOnly})})),p&&slideCues.length>0&&!status?.lookupCapable&&!slideCues.some(c=>remoteCue(status,{itemId:row.id,presentationId:p.id,slideId:c.slide.id,cueIndex:c.index}))&&h('p',{className:'hwp-mobile-note'},L.readOnly));
   function lookupTile(p,c,target,key){

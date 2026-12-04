@@ -12,7 +12,7 @@ test("all inline JavaScript compiles before publishing",()=>{
  for(const js of scripts)new Script(js);
 });
 test("account and library startup remain unchanged",()=>{
- const normalizer=html.slice(html.indexOf("function Kt(e){"),html.indexOf("function Kt(e){")+4000);
+ const normalizer=html.slice(html.indexOf("function Kt(e,"),html.indexOf("function Kt(e,")+4000);
  assert.ok(normalizer.includes("t.presentations.map"),"existing normalizer still available");
  assert.ok(!normalizer.includes("hwpDecorateBibleSlide"),"do not modify saved slides during startup");
  assert.ok(html.includes("function HwpAccessGate({mode})"));

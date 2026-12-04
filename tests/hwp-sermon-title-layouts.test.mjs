@@ -317,7 +317,7 @@ test('legacy title order repair only qualifies the selected idle service and use
  assert.equal(key([reading,title],{broadcast:{recording:true}}),null,'recording blocks migration');
  assert.equal(key([reading,title],{owned:{...deck,hwpSermonTitleServiceId:'different'}}),null);
  assert.equal(key([{...reading,hwpSermonSpeakerId:'other'},title]),null,'another speaker body is not this title order');
- const action=html.slice(html.indexOf('function HwpSermonTitleButton'),html.indexOf('function Kt(e)',html.indexOf('function HwpSermonTitleButton')));
+ const action=html.slice(html.indexOf('function HwpSermonTitleButton'),html.indexOf('function Kt(e,',html.indexOf('function HwpSermonTitleButton')));
  assert.match(action,/hwpRequestedSermonTitleOrderRepairs\.add\(legacyOrderKey\);\s*void syncTitle\(false,legacyOrderKey\);/);
  const syncStart=action.indexOf('async function syncTitle(');
  const sync=action.slice(syncStart,action.indexOf('l.useEffect(',syncStart));

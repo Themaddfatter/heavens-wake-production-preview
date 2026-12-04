@@ -69,7 +69,7 @@ test('actual startup template creation accepts a legacy theme without decor or c
 });
 
 test('actual library startup callback processes Scripture without referencing a shadowed presentation variable',()=>{
- const start=html.indexOf('let n=t.slides.map(slide=>{let e=hwpStripBibleBadge(slide);',html.indexOf('function Kt(e){'));
+ const start=html.indexOf('let n=t.slides.map(slide=>{let e=hwpStripBibleBadge(slide);',html.indexOf('function Kt(e,'));
  const end=html.indexOf('n.some((t,n)=>',start);
  assert.ok(start>=0&&end>start);
  const normalize=new Function('t','configuredScriptureDoc','hwpStripBibleBadge','hwpNormalizeDualSlideSafely','Rt',html.slice(start,end)+'return n;');
