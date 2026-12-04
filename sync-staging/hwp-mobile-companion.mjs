@@ -45,7 +45,7 @@ export function commandFeedback(status,command,now=Date.now()) {
  if(result?.id===command.id&&['rejected','expired'].includes(result.status)||now>=command.expiresAt)return 'rejected';
  return null;
 }
-export function createMobileCompanion({h,React,boot,visibleServices,sortServices=(services=>services),startTimes=(()=>new Map()),orderSermonRows=((service,rows)=>rows),withSermonHeaders=((service,rows)=>rows),cues,renderCue,lookupScripture,buildLookup,Chat,Sticky,Icon,accentInk,translations,signOut,cachePreferences}) {
+export function createMobileCompanion({h,React,boot,visibleServices,sortServices=(services=>services),startTimes=(()=>new Map()),endTimes=(()=>new Map()),useServiceRetirement=(()=>{}),orderSermonRows=((service,rows)=>rows),withSermonHeaders=((service,rows)=>rows),cues,renderCue,lookupScripture,buildLookup,Chat,Sticky,Icon,accentInk,translations,signOut,cachePreferences}) {
  const {useState,useEffect,useRef,useMemo}=React;
  const labels={
   en:{addToService:'Add to Service',addedToService:'Added to service on production computer',alreadyAdded:'In service',screens:'Output screens',audience:'Audience screen',stage:'Stage screen',screenOn:'On',screenOff:'Off',screenUnavailable:'Open the matching service on the updated production computer.',appearance:'Appearance',light:'Light',dark:'Dark',accent:'Accent color',savingAppearance:'Saving appearance…',savedAppearance:'Appearance saved',appearanceError:'Appearance applied here. Cloud save failed; retry.',presenter:'Presenter',livestream:'Livestream',mixer:'Sound Mixer',settings:'Settings',service:'Service',presentation:'Presentation',preview:'Active cue preview',lookup:'Quick lookup',slides:'Slides',song:'Song',scripture:'Scripture',search:'Search songs',reference:'Scripture reference',find:'Find',none:'No published services',choose:'Choose a presentation',connected:'Receiver connected',disconnected:'Receiver not connected',checking:'Checking receiver…',unknown:'Receiver status unavailable',notLive:'Audience off',on:'Audience on',noCue:'No active song cue reported',readOnly:'Preview only · remote action not yet supported',unavailable:'Remote connection is not available in this build. Use the production computer for live controls.',close:'Close',logout:'Sign out',loading:'Loading shared library…',refresh:'Refresh',empty:'No matches',sent:'Request sent; waiting for receiver',applied:'Receiver confirmed',rejected:'Receiver rejected or command expired',failed:'Could not send cue',language:'Language',size:'Slide size',noWorkspace:'Shared workspace is not initialized',lookupNote:'Tap a slide to send it live without adding it to the service.',pending:'Sending…',retry:'Retry',control:'Control',grid:'Grid',cameras:'Camera views',noCameras:'No camera views configured',program:'Program',previewCamera:'Preview',noVideo:'Remote video feed not connected',cameraNote:'These are saved camera views, not live feeds. Camera switching requires a connected production receiver.',mixerConnection:'Yamaha QL1 connection',mixerOffline:'Console bridge not connected',mixerNote:'Live faders, meters and CUE require the production mixer bridge. No console commands are sent from this device.',syncError:'Shared library update failed; showing last loaded data.',noService:'Select a published service'},
@@ -107,13 +107,14 @@ export function createMobileCompanion({h,React,boot,visibleServices,sortServices
    void pollLibrary();
    return()=>{alive=false;clearTimeout(timer);clearTimeout(signalTimer);stopSignal()};
   },[refresh]);
-  const [schedule,setSchedule]=useState(()=>({times:new Map(),now:Date.now()}));
+  const [schedule,setSchedule]=useState(()=>({times:new Map(),ends:new Map(),now:Date.now()}));
  const availableServices=visibleSchedules(doc,visibleServices),service=selectAvailable(availableServices,serviceId),services=sortServices(availableServices,schedule.times,schedule.now);
   const rows=orderSermonRows(service,(service?.items||[]).filter(r=>r.header||doc?.presentations?.some(p=>p.id===r.presentationId)));
   const presentations=rows.filter(r=>!r.header),row=selectAvailable(presentations,rowId);
   const p=doc?.presentations?.find(p=>p.id===row?.presentationId);
   const slideCues=p?cues(p,row,language):[];
   const sid=service?.hwpScheduleId||'';
+  useServiceRetirement(service,serviceId,status?.serviceId===sid&&!statusError?schedule.ends.get(sid):null,status?.serviceId===sid?status:null,()=>setRefresh(value=>value+1));
   const scheduleList=availableServices.map(service=>service.id).join("|");
   useEffect(()=>{
    if(!doc||!request.current)return;
@@ -123,7 +124,7 @@ export function createMobileCompanion({h,React,boot,visibleServices,sortServices
      if(!document.hidden){
       const result=await request.current({action:'worshipControlMobileServices'});
       if(!alive)return;
-      setSchedule({times:startTimes(result.services),now:Date.now()});
+      setSchedule({times:startTimes(result.services),ends:endTimes(result.services),now:Date.now()});
       if(!serviceId){
        const capable=(result.services||[]).filter(s=>s.online&&s.lookupCapable),best=capable.find(s=>s.audienceOn)||capable[0],match=availableServices.find(s=>s.hwpScheduleId===best?.id);
        if(match)setServiceId(old=>old||match.id);

@@ -31,7 +31,7 @@ test('mobile companion Settings includes both public links and honors its chosen
   const module=read('sync-staging/hwp-mobile-companion.mjs');
   assert.match(module,/settings&&h\('section',[\s\S]+hwp-legal-links--settings/);
   for(const file of ['privacy','support']) assert.ok(module.includes("'./"+file+".html'+(language==='es'?'#es':'')"));
-  assert.match(homepage,/hwp-mobile-companion\.mjs\?v=21-speaker-order/);
+  assert.match(homepage,/hwp-mobile-companion\.mjs\?v=22-selected-deadline/);
 });
 test('both public pages have bilingual content and link to each other, home, and support email',()=>{
   for(const [page,other] of [['privacy','support'],['support','privacy']]){

@@ -727,3 +727,54 @@ test("out-of-order shared title rows render inside their own speaker sections af
  assert.ok(html.includes("a=hwpOrderPresenterSermonRows(i,")&&html.includes("withSermonHeaders:hwpWithTemporarySermonHeaders"));
  assert.ok(readFileSync(new URL("../sync-staging/hwp-mobile-companion.mjs",import.meta.url),"utf8").includes("const rows=orderSermonRows(service,"));
 });
+
+test("ended-service retirement is one authorized selected-service deadline with no output or polling action",async()=>{
+ const start=html.indexOf("const hwpSelectedRetirementInFlight="),end=html.indexOf("function hwpActiveService(",start);
+ assert.ok(start>=0&&end>start);
+ const source=html.slice(start,end);
+ assert.doesNotMatch(source,/setInterval|clearInterval|type:\s*["'](?:trigger|clear)/);
+ const at=Date.parse("2026-12-04T12:15:00-08:00");let now=at-500,broadcast={status:"stopped"},response={retirementDeferred:true},ended=0,tick=0;
+ const requests=[],timers=new Map(),windowEvents=new Map(),documentEvents=new Map(),cleanups=[];
+ const context=createContext({
+  l:{useState:(init)=>[init(),()=>{}],useRef:value=>({current:value}),useEffect:effect=>{const done=effect();if(done)cleanups.push(done)}},
+  li:()=>broadcast,ci:()=>()=>{},Date:{now:()=>now},
+  hwpCloudBoot:async()=>({auth:{firebaseAuth:{currentUser:{}},workspace:async req=>{requests.push(req);return response}}}),
+  window:{setTimeout:(fn,delay)=>{timers.set(++tick,{fn,delay});return tick},clearTimeout:id=>timers.delete(id),
+   addEventListener:(name,fn)=>windowEvents.set(name,fn),removeEventListener:name=>windowEvents.delete(name)},
+  document:{hidden:false,addEventListener:(name,fn)=>documentEvents.set(name,fn),removeEventListener:name=>documentEvents.delete(name)}
+ });
+ runInContext(source,context);
+ const service={id:"local-row",hwpScheduleId:"authoritative-id",items:[{id:"title",hwpScheduleSync:"sermon-title"},{id:"body",hwpScheduleSync:"sermon"}]};
+ assert.equal(context.hwpSelectedRetirementPlan(service,"other-selected",at),null);
+ assert.equal(context.hwpSelectedRetirementPlan(service,service.id,null),null);
+ assert.equal(context.hwpSelectedRetirementPlan({...service,hwpSchedulePublished:false},service.id,at),null);
+ assert.equal(context.hwpSelectedRetirementPlan({...service,items:[service.items[1]]},service.id,at),null);
+ const expected=context.hwpSelectedRetirementPlan(service,service.id,at);
+ assert.equal(context.hwpRetirementMayRun(expected,expected,{},at-1,true),false);
+ assert.equal(context.hwpRetirementMayRun(expected,expected,{audienceOn:true},at,true),false);
+ assert.equal(context.hwpRetirementMayRun(expected,expected,{stageOn:true},at,true),false);
+ assert.equal(context.hwpRetirementMayRun(expected,expected,{broadcasting:true},at,true),false);
+ assert.equal(context.hwpRetirementMayRun(expected,expected,{},at,false),false);
+ assert.equal(context.hwpRetirementMayRun(expected,expected,{},at,true),true);
+ context.hwpUseSelectedServiceRetirement(service,service.id,at,{slideId:"internal-preview-only"},()=>ended++);
+ assert.equal(timers.size,1);assert.equal([...timers.values()][0].delay,500);assert.equal(requests.length,0);
+ now=at;broadcast={status:"live"};
+ const timer=[...timers.values()][0];timers.clear();timer.fn();await new Promise(setImmediate);
+ assert.equal(requests.length,0,"broadcast became active after deadline was scheduled");
+ broadcast={status:"stopped"};windowEvents.get("focus")();await new Promise(setImmediate);
+ assert.equal(requests.length,1);assert.deepEqual({...requests[0]},{action:"syncSermonTitle",serviceId:"authoritative-id",retireEnded:true});
+ assert.equal(timers.size,0,"server deferral does not launch a polling loop");
+ assert.equal(ended,0,"no output/requested cue change on server deferral");
+ response={synced:true};windowEvents.get("focus")();await new Promise(setImmediate);
+ assert.equal(requests.length,2);assert.equal(ended,1);
+ windowEvents.get("focus")();await new Promise(setImmediate);
+ assert.equal(requests.length,2,"a confirmed retirement is not sent twice");
+ cleanups.forEach(fn=>fn());
+ assert.equal(timers.size,0);assert.equal(windowEvents.has("focus"),false);
+});
+
+test("existing schedule read retains only trusted numeric end deadlines",()=>{
+ const at=Date.parse("2026-12-04T12:15:00-08:00");
+ const dates=upcoming.hwpServiceEndTimes([{id:"configured",endAt:at,audienceOn:true},{id:"stale",endAt:String(at)},{id:"unknown",endAt:null}]);
+ assert.equal(dates.size,1);assert.equal(dates.get("configured"),at);
+});
