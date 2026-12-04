@@ -163,3 +163,54 @@ test('background-only bookmark removal, header exit and presentation menu cleanu
  assert.ok(html.includes('function goHeader(id){const leaving=e.session.activePresentationId===ge'));
  assert.ok(!html.includes('label:`Open slides`'));
 });
+
+test('a reused service title retains manually authored slides and takes the generated bilingual title',()=>{
+ const themes=ctx.hwpEnsureSermonTitleThemes([]),configured=themes[0].canvasObjects;
+ const service={id:'this-service',hwpScheduleId:'this-id',items:[{id:'existing-row',presentationId:'existing-title',hwpScheduleSync:'sermon-title'}]};
+ const manual={id:'authored',enabled:true,objects:[{id:'art',kind:'text',text:'Original artwork'}]};
+ const generated={id:'published',enabled:true,hwpSermonTitleData:{hwpSermonSourceLanguage:'en',hwpSermonTitle:'Faith',hwpSermonTitleEn:'Faith',hwpSermonTitleEs:'Fe'}};
+ const p={id:'existing-title',width:1920,height:1080,hwpSermonTitleServiceId:'this-id',hwpSermonTitleReused:true,slides:[manual,generated]};
+ const doc={themes,settings:{screens:{},general:{sermonTitlePresentationId:null}},playlists:[service],presentations:[p]};
+ const next=ctx.hwpRefreshSermonTitles(doc),title=next.presentations[0];
+ assert.equal(title.id,p.id);
+ assert.equal(title.slides[0],manual);
+ assert.equal(title.slides[1].id,generated.id);
+ assert.equal(title.slides[1].objects.find(o=>o.binding==='hwpSermonTitleEs').text,'Fe');
+ assert.equal(ctx.hwpSermonTitleButtonTarget(next,service).slideId,generated.id);
+ assert.equal(ctx.hwpSermonTitleButtonTarget(next,service).serviceItemId,'existing-row');
+ assert.equal(ctx.hwpRefreshSermonTitles(next),next);
+ const expired=ctx.hwpRefreshSermonTitles({...next,playlists:[]});
+ assert.equal(expired.presentations[0].slides.length,1);
+ assert.equal(expired.presentations[0].slides[0],manual);
+ assert.equal(ctx.hwpRefreshSermonTitles(expired),expired);
+ assert.equal(configured.find(o=>o.binding==='hwpSermonTitleEs').text,'Sermon Title — Spanish');
+});
+
+test('existing generated title overrides gain missing translated text on linked and independent screens in both directions',()=>{
+ const themes=ctx.hwpEnsureSermonTitleThemes([]),template=themes[0],service={hwpScheduleId:'service'};
+ for(const [language,target,original,translation] of [['en','Es','Faith','Fe'],['es','En','Fe','Faith']]){
+  const p={id:'title',category:'sermon-title',hwpSermonTitleServiceId:'service',slides:[{id:'pub',hwpSermonTitleData:{hwpSermonSourceLanguage:language,hwpSermonTitle:original,hwpSermonTitleEn:'Faith',hwpSermonTitleEs:'Fe'}}],hwpSermonTitleOverrides:{pub:{themeId:template.id,background:template.background,objects:template.canvasObjects.map(o=>o.binding==='hwpSermonTitle'+target?{...o,x:405,text:'',hwpTextScreens:{stage:{text:'',x:100},audience:{text:'',x:270}}}:o.binding==='hwpSermonTitle'+(target==='En'?'Es':'En')?{...o,text:'My edited title'}:o)}}};
+  const [generated]=ctx.hwpRefreshSermonTitles({themes,settings:{screens:{},general:{sermonTitlePresentationId:null}},playlists:[service],presentations:[p]}).presentations[0].slides;
+  const translated=generated.objects.find(o=>o.binding==='hwpSermonTitle'+target);
+  assert.equal(translated.text,translation);assert.equal(translated.x,405);
+  assert.equal(translated.hwpTextScreens.stage.text,translation);assert.equal(translated.hwpTextScreens.stage.x,100);
+  assert.equal(translated.hwpTextScreens.audience.savedText,translation);
+  assert.equal(generated.objects.find(o=>o.binding==='hwpSermonTitle'+(target==='En'?'Es':'En')).text,'My edited title');
+ }
+});
+
+test('new settings right-click uses existing authorized actions and leaves native editing alone',()=>{
+ const begin=html.indexOf('function hwpOpenSettingsRowContext(');
+ const end=html.indexOf('\nfunction HwpPlaylistSettings',begin);
+ const calls=[], sandbox=vm.createContext({hwpOpenTemplateContext:(...args)=>calls.push(args)});
+ vm.runInContext(html.slice(begin,end),sandbox);
+ const editing={target:{closest:selector=>selector.includes('input')?{}:null}};
+ const row={target:{closest:()=>null}};
+ const actions=[['Rename',()=>true]];
+ sandbox.hwpOpenSettingsRowContext(editing,actions);
+ assert.equal(calls.length,0);
+ sandbox.hwpOpenSettingsRowContext(row,actions);
+ assert.deepEqual(calls,[[row,actions]]);
+ assert.ok(html.includes("[['Rename service',()=>rename(service)],['Delete service',()=>remove(service)]]"));
+ assert.ok(html.includes('confirm({title:\'Delete service?\''));
+});

@@ -1458,7 +1458,7 @@ function hwpEnsureSermonTitleThemes(themes){
 }
 
 function hwpCaptureSermonTitleEdits(before,after){
- if(before.category!=="sermon-title")return after;
+ if(before.category!=="sermon-title"&&!before.hwpSermonTitleReused)return after;
  const overrides={...before.hwpSermonTitleOverrides,...after.hwpSermonTitleOverrides};
  let changed=false;
  for(const slide of after.slides){
@@ -1466,7 +1466,7 @@ function hwpCaptureSermonTitleEdits(before,after){
   if(!previous?.hwpSermonTitleData)continue;
   if(JSON.stringify([previous.objects,previous.background])===JSON.stringify([slide.objects,slide.background]))continue;
   const normalized=Ee({...after,slides:[slide]},1920,1080).slides[0];
-  overrides[slide.id]={objects:structuredClone(normalized.objects),background:structuredClone(normalized.background),themeId:slide.themeId};
+  overrides[slide.id]={objects:structuredClone(normalized.objects),background:structuredClone(normalized.background),themeId:slide.themeId,titleData:overrides[slide.id]?.titleData||hwpLocalizedSermonTitleData(previous.hwpSermonTitleData)};
   changed=true;
  }
  return changed?{...after,hwpSermonTitleOverrides:overrides}:after;
@@ -1521,11 +1521,12 @@ function hwpLinkSermonTitlePresentation(doc,id){
 }
 function HwpSermonTitleLinkSettings({state,dispatch,onClose}){
  const source=hwpLinkedSermonTitleSource(state.doc),slide=hwpSermonTitleSourceSlide(source);
+ const open=()=>{dispatch({type:"hwp-open-editor-slide",presentationId:source.id,slideId:slide.id});onClose?.()};
  return M.jsxs("section",{className:"stack",children:[
   M.jsx("h4",{children:"Sermon Title"}),
   M.jsxs("label",{className:"field",children:[M.jsx("span",{className:"lbl",children:"Linked Library presentation"}),M.jsxs("select",{"aria-label":"Sermon Title presentation",value:source?.id||"",onChange:event=>dispatch({type:"hwp-link-sermon-title-presentation",id:event.target.value||null,history:"push"}),children:[M.jsx("option",{value:"",children:"Built-in template (not linked)"}),...state.doc.presentations.filter(p=>hwpIsLibraryPresentation(p)&&p.slides?.length).sort((a,b)=>a.name.localeCompare(b.name)).map(p=>M.jsx("option",{value:p.id,children:p.name},p.id))]})]}),
   M.jsx("p",{className:"hint",children:"The first enabled slide supplies the design and dynamic title fields for published sermons. The right-pane Sermon Title button displays the linked slide immediately, even without a published sermon. When a sermon is published, its metadata fills the generated service title. Missing title fields are added when linking; existing artwork is kept. Changing the link replaces existing service-specific layout overrides."}),
-  source&&slide?M.jsx("button",{className:"btn",onClick:()=>{dispatch({type:"hwp-open-editor-slide",presentationId:source.id,slideId:slide.id});onClose?.()},children:"Edit linked presentation"}):M.jsx("button",{className:"btn",onClick:()=>dispatch({type:"hwp-create-sermon-title-source",history:"push"}),children:"Create and link Sermon Title presentation"})
+  source&&slide?M.jsx("button",{className:"btn",onClick:open, onContextMenu:event=>hwpOpenSettingsRowContext(event,[["Edit linked presentation",open]]),children:"Edit linked presentation"}):M.jsx("button",{className:"btn",onClick:()=>dispatch({type:"hwp-create-sermon-title-source",history:"push"}),children:"Create and link Sermon Title presentation"})
  ]});
 }
 
@@ -1570,6 +1571,11 @@ function hwpRepairUnpublishedTitleSlide(slide,template,width,height){
  });
  return repaired===slide.objects&&objects.every((o,i)=>o===repaired[i])?slide:{...slide,objects};
 }
+function hwpPopulateSermonTitleObject(object,text){
+ const next={...object,text,runs:[]};
+ if(next.hwpTextScreens)next.hwpTextScreens=Object.fromEntries(Object.entries(next.hwpTextScreens).map(([key,screen])=>[key,{...screen,text,runs:[],savedText:text,savedRuns:[]}]));
+ return next;
+}
 function hwpRefreshSermonTitles(doc){
  let themes=hwpEnsureSermonTitleThemes(doc.themes);
  const original=doc,template=themes.find(t=>t.id===HWP_SERMON_TITLE_THEME);
@@ -1578,7 +1584,7 @@ function hwpRefreshSermonTitles(doc){
  const source=hwpLinkedSermonTitleSource(doc),titleTemplate=themes.find(t=>t.id===HWP_SERMON_TITLE_THEME);
  const serviceTitleIds=new Set(doc.playlists.flatMap(p=>(p.items||[]).filter(r=>r.hwpScheduleSync==="sermon-title").map(r=>r.presentationId)));
  const libraryPresentations=doc.presentations.map(p=>{
-  if(p.hwpSermonTitleServiceId)return p;
+  if(p.hwpSermonTitleServiceId||p.hwpSermonTitleReused)return p;
   const isTitle=p.category==="sermon-title"||p.id===source?.id||p.id===HWP_SERMON_TITLE_LIBRARY_ID||String(p.name||"").trim().toLowerCase()==="sermon title"||p.themeId===HWP_SERMON_TITLE_THEME||serviceTitleIds.has(p.id);
   const slides=p.slides.map(s=>isTitle||s.themeId===HWP_SERMON_TITLE_THEME?hwpRepairUnpublishedTitleSlide(s,titleTemplate?.canvasObjects,p.width||1920,p.height||1080):s);
   return slides.some((s,i)=>s!==p.slides[i])?{...p,slides}:p;
@@ -1589,27 +1595,41 @@ function hwpRefreshSermonTitles(doc){
  const visible=new Set(hwpVisibleServices(doc.playlists).filter(p=>p.hwpScheduleId).map(p=>p.hwpScheduleId)),expired=new Set();let changed=doc!==original||themes!==doc.themes;
  const presentations=doc.presentations.flatMap(p=>{
   if(!p.hwpSermonTitleServiceId)return [p];
-  if(!visible.has(p.hwpSermonTitleServiceId)){expired.add(p.id);changed=true;return []}
+  if(!visible.has(p.hwpSermonTitleServiceId)){
+   changed=true;
+   if(p.hwpSermonTitleReused){
+    const {hwpSermonTitleServiceId,hwpSermonTitleOverrides,...retained}=p;
+    return [{...retained,slides:p.slides.filter(s=>!s.hwpSermonTitleData)}];
+   }
+   expired.add(p.id);return [];
+  }
   const slides=p.slides.map(s=>{
-   if(!s.hwpSermonTitleData)return hwpRepairUnpublishedTitleSlide(s,themes.find(t=>t.id===HWP_SERMON_TITLE_THEME)?.canvasObjects,p.width||1920,p.height||1080);
+   if(!s.hwpSermonTitleData)return p.hwpSermonTitleReused?s:hwpRepairUnpublishedTitleSlide(s,themes.find(t=>t.id===HWP_SERMON_TITLE_THEME)?.canvasObjects,p.width||1920,p.height||1080);
    const override=p.hwpSermonTitleOverrides?.[s.id];
-   if(override&&(override.themeId||s.themeId)!==HWP_SERMON_TITLE_SINGLE_THEME){const data=hwpLocalizedSermonTitleData(s.hwpSermonTitleData);const objects=hwpRestoreSermonTitleBoxes(structuredClone(override.objects),themes.find(t=>t.id===HWP_SERMON_TITLE_THEME)?.canvasObjects,s.id,1920,1080,data);return {...s,objects,background:structuredClone(override.background),themeId:override.themeId||s.themeId};}
+   if(override&&(override.themeId||s.themeId)!==HWP_SERMON_TITLE_SINGLE_THEME){const data=hwpLocalizedSermonTitleData(s.hwpSermonTitleData);const objects=hwpRestoreSermonTitleBoxes(structuredClone(override.objects),themes.find(t=>t.id===HWP_SERMON_TITLE_THEME)?.canvasObjects,s.id,1920,1080,data).map(o=>{
+    if(o.kind!=="text"||!hwpSermonTitleFields("bilingual").slice(0,2).some(field=>field[0]===o.binding)||!data[o.binding])return o;
+    const existing=String(o.text||"").trim(),placeholder=/^(?:Sermon Title\s*(?:[—–-]\s*|\()(?:English|Spanish)\)?|Título del sermón)$/i.test(existing);
+    if(!existing||placeholder||existing===override.titleData?.[o.binding]||existing===data.hwpSermonTitle&&o.binding!==(data.hwpSermonSourceLanguage==="es"?"hwpSermonTitleEs":"hwpSermonTitleEn"))return hwpPopulateSermonTitleObject(o,data[o.binding]);
+    if(existing===data[o.binding]&&Object.values(o.hwpTextScreens||{}).some(screen=>!String(screen.text||"").trim()))return hwpPopulateSermonTitleObject(o,data[o.binding]);
+    return o;
+   });return {...s,hwpSermonTitleData:data,objects,background:structuredClone(override.background),themeId:override.themeId||s.themeId};}
    const data=hwpLocalizedSermonTitleData(s.hwpSermonTitleData),theme=themes.find(t=>t.id===HWP_SERMON_TITLE_THEME);if(override&&(override.themeId||s.themeId)===HWP_SERMON_TITLE_SINGLE_THEME){const title=override.objects?.find(o=>o.binding==="hwpSermonTitle")?.text,lang=data.hwpSermonSourceLanguage||(!data.hwpSermonTitleEn&&data.hwpSermonTitleEs?"es":"en");if(title!=null)data[lang==="es"?"hwpSermonTitleEs":"hwpSermonTitleEn"]=title}const objects=(theme.canvasObjects||[]).map((o,i)=>{
     const next={...structuredClone(o),id:s.id+"_"+i};
-    if(HWP_SERMON_TITLE_FIELDS.some(field=>field[0]===o.binding)){
-     next.text=data[o.binding]||"";next.runs=[];
-     if(next.hwpTextScreens)next.hwpTextScreens=Object.fromEntries(Object.entries(next.hwpTextScreens).map(([key,screen])=>[key,{...screen,text:next.text,runs:[],savedText:next.text,savedRuns:[]}]));
-    }
-    return next;
+    return HWP_SERMON_TITLE_FIELDS.some(field=>field[0]===o.binding)?hwpPopulateSermonTitleObject(next,data[o.binding]||""):next;
    });
    return {...s,hwpSermonTitleData:data,background:structuredClone(theme.background),objects,themeId:theme.id};
   });
-  const next={...Ee({...p,width:1920,height:1080,themeId:slides[0]?.themeId||p.themeId,slides},doc.settings.screens.audienceWidth||1920,doc.settings.screens.audienceHeight||1080),updatedAt:p.updatedAt};
+  const next=p.hwpSermonTitleReused?{...p,slides:slides.map(slide=>slide.hwpSermonTitleData?Ee({...p,width:1920,height:1080,slides:[slide]},p.width||1920,p.height||1080).slides[0]:slide)}:
+   {...Ee({...p,width:1920,height:1080,themeId:slides[0]?.themeId||p.themeId,slides},doc.settings.screens.audienceWidth||1920,doc.settings.screens.audienceHeight||1080),updatedAt:p.updatedAt};
   if(JSON.stringify(next)===JSON.stringify(p))return [p];changed=true;return [next];
  });
  if(!changed)return doc;
  const playlists=expired.size?doc.playlists.map(p=>({...p,items:p.items.filter(r=>!expired.has(r.presentationId))})):doc.playlists;
  return {...doc,themes,presentations,playlists};
+}
+function hwpServiceSermonTitleCue(presentation){
+ const cues=presentation?Ce(presentation,{allGroups:true}).filter(c=>c.slide.enabled):[];
+ return cues.find(c=>c.slide.hwpSermonTitleData)||cues[0];
 }
 function hwpCanSetSermonTitleSlide(doc,presentation,slide){
  if(!presentation||!slide||presentation.category==="song"||presentation.category==="scripture"||slide.scripture)return false;
@@ -1647,7 +1667,7 @@ function hwpSermonTitleButtonTarget(doc,service){
  const manual=hwpManualSermonTitleTarget(doc,service);if(manual)return manual;
  const row=service?.items.find(r=>r.hwpScheduleSync==="sermon-title");
  const published=row&&doc.presentations.find(p=>p.id===row.presentationId);
- const publishedCue=published&&Ce(published,{allGroups:true}).find(c=>c.slide.enabled);
+ const publishedCue=hwpServiceSermonTitleCue(published);
  if(publishedCue)return {presentationId:published.id,cueIndex:publishedCue.index,serviceItemId:row.id,slideId:publishedCue.slide.id};
  const source=hwpLinkedSermonTitleSource(doc),cue=source&&Ce(source,{allGroups:true}).find(c=>c.slide.enabled);
  return cue?{presentationId:source.id,cueIndex:cue.index,slideId:cue.slide.id}:null;
@@ -1656,7 +1676,7 @@ function HwpSermonTitleButton({state,dispatch}){
  const {toast}=N(),service=hwpActiveService(state.doc.playlists,state.session.playlistId),[syncStatus,setSyncStatus]=l.useState("idle"),requestRef=l.useRef(null),currentService=l.useRef(null);
  const serviceId=service?.hwpScheduleId||null;currentService.current=serviceId;
  const row=service?.items.find(r=>r.hwpScheduleSync==="sermon-title");
- const p=row&&state.doc.presentations.find(p=>p.id===row.presentationId),cue=p&&Ce(p,{allGroups:true}).find(c=>c.slide.enabled);
+ const p=row&&state.doc.presentations.find(p=>p.id===row.presentationId),cue=hwpServiceSermonTitleCue(p);
  const needsBilingualSync=!!cue&&!Object.hasOwn(cue.slide.hwpSermonTitleData||{},"hwpSermonTitleEn");
  const target=hwpSermonTitleButtonTarget(state.doc,service);
  const active=!!target&&state.live.presentationId===target.presentationId&&state.live.slideId===target.slideId&&!state.live.logoOn&&!state.live.welcomeOn;
@@ -4207,7 +4227,7 @@ function HwpNativeScreenSettings(){
  return hs('div',{className:'hwp-pp-screens',children:[
  hs('aside',{className:'hwp-pp-screen-sidebar',children:[...['audience','stage'].map(r=>hs('section',{className:'hwp-pp-role',children:[
  hs('header',{children:[h('button',{className:F('hwp-pp-switch',state.live[r+'On']&&'on'),'aria-label':roleName(r)+' on/off','aria-pressed':!!state.live[r+'On'],onClick:()=>toggle(r)}),h('strong',{children:roleName(r)}),hs('details',{className:'hwp-pp-add',children:[h('summary',{'aria-label':'Add '+roleName(r)+' screen',children:'+'}),hs('div',{children:[h('button',{onClick:event=>{event.currentTarget.closest('details').open=false;createProfile(r)},children:'Create screen for later'}),h('small',{children:'System displays'}),...external.filter(d=>d.role!==r).map(d=>h('button',{onClick:event=>{event.currentTarget.closest('details').open=false;void assign(d.id,r)},children:d.label+' ('+d.width+' × '+d.height+')'},d.id)),!external.length&&h('span',{children:'No external displays connected'}),api?.connect&&h('button',{onClick:()=>call('connect'),children:'Detect displays'})]})]})]}),
- ...(configured.filter(d=>d.role===r).length?configured.filter(d=>d.role===r).map(d=>hs('button',{className:F('hwp-pp-screen-row',role===r&&chosen?.id===d.id&&'active'),onClick:()=>select(r,d.id),children:[h('strong',{children:d.label}),h('small',{children:d.width+' × '+d.height+(settings.mainAudienceScreenId===d.id&&r==='audience'?' · Main':'')+(d.connected?'':' · Disconnected')})]},d.id)):[hs('button',{className:F('hwp-pp-screen-row',role===r&&!chosen&&'active'),onClick:()=>select(r),children:[h('strong',{children:roleName(r)+' Screen'}),h('small',{children:'Not connected'})]},r+'-placeholder')])]},r)),
+ ...(configured.filter(d=>d.role===r).length?configured.filter(d=>d.role===r).map(d=>hs('button',{className:F('hwp-pp-screen-row',role===r&&chosen?.id===d.id&&'active'),onClick:()=>select(r,d.id),onContextMenu:event=>hwpOpenSettingsRowContext(event,[['Configure '+(r==='stage'?'stage':'audience')+' screen',()=>select(r,d.id)]]),children:[h('strong',{children:d.label}),h('small',{children:d.width+' × '+d.height+(settings.mainAudienceScreenId===d.id&&r==='audience'?' · Main':'')+(d.connected?'':' · Disconnected')})]},d.id)):[hs('button',{className:F('hwp-pp-screen-row',role===r&&!chosen&&'active'),onClick:()=>select(r),children:[h('strong',{children:roleName(r)+' Screen'}),h('small',{children:'Not connected'})]},r+'-placeholder')])]},r)),
  hs('footer',{children:[h('button',{className:'btn',onClick:()=>call('identify'),children:'Identify Screens'}),api?.connect&&h('button',{className:'btn',onClick:()=>call('connect'),children:'Detect Displays'}),!window.hwpNativeScreens&&api?.showAudienceHelp&&h('button',{className:'btn',onClick:()=>api.showAudienceHelp(),children:document.documentElement.lang==='es'?'Configurar pantalla de audiencia':'Audience fullscreen setup'})]})]}),
  hs('main',{className:'hwp-pp-screen-detail',children:[
  hs('header',{children:[h('strong',{children:chosen?.label||roleName(role)+' Screen'}),h('small',{children:width+' × '+height})]}),
@@ -5032,6 +5052,10 @@ function HwpServiceThemeSettings(){
  ]})
 }
 
+function hwpOpenSettingsRowContext(event,actions){
+ if(event.defaultPrevented||event.target?.closest?.('input,textarea,select,option,a,[contenteditable]:not([contenteditable="false"])'))return;
+ hwpOpenTemplateContext(event,actions);
+}
 function HwpPlaylistSettings(){
  const {state,dispatch,confirm}=N();
  const [newName,setNewName]=(0,l.useState)('');
@@ -5047,7 +5071,7 @@ function HwpPlaylistSettings(){
    (0,M.jsx)('button',{type:'submit',className:'btn primary',disabled:!newName.trim(),children:'+ Create service'})
   ]}),
   (0,M.jsx)('div',{className:'hwp-service-list',children:visibleServices.length?visibleServices.map(service=>
-   (0,M.jsxs)('div',{className:'hwp-service-entry',children:[
+   (0,M.jsxs)('div',{className:'hwp-service-entry',onContextMenu:event=>hwpOpenSettingsRowContext(event,[['Rename service',()=>rename(service)],['Delete service',()=>remove(service)]]),children:[
     (0,M.jsx)('strong',{children:service.name}),
     (0,M.jsx)('button',{className:'btn',onClick:()=>rename(service),'aria-label':'Rename '+service.name,children:'Rename'}),
     (0,M.jsx)('button',{className:'btn danger',onClick:()=>remove(service),'aria-label':'Delete '+service.name,children:'Delete'})
