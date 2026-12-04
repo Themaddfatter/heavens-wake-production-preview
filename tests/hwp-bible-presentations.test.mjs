@@ -356,3 +356,62 @@ test('slide context menus remove take, color and add-to-medley actions and gate 
  assert.ok(html.includes('label:`Paste presentation`,disabled:!hwpPresentationClipboard?.length'));
  assert.ok(html.includes('onClick:disabled?undefined:r'));
 });
+
+test("Bible settings save both double-click choices and default to the existing live behavior",()=>{
+ const start=html.indexOf("function hwpBibleDoubleClickAction("),end=html.indexOf("function hwpBibleLanguage(",start);
+ const settingsStart=html.indexOf("function Ue()"),settingsEnd=html.indexOf("\nvar hwpBaseLabelCategories=",settingsStart);
+ const M={jsx:(tag,props)=>({tag,...props}),jsxs:(tag,props)=>({tag,...props})};
+ const {HwpBibleDoubleClickSetting,We}=new Function("M",html.slice(start,end)+html.slice(settingsStart,settingsEnd)+";return {HwpBibleDoubleClickSetting,We}") (M);
+ const previous=We({bible:{defaultTranslation:"NIV",bilingualScripture:true}}).bible;
+ let saved;
+ const draw=(bible)=>HwpBibleDoubleClickSetting({bible,onChange:value=>{saved=value}}).children[1];
+ assert.equal(draw(previous).value,"go-live");
+ assert.deepEqual(draw(previous).children.map(({value,children})=>[value,children]),[["go-live","Go Live and Send to Service"],["send-to-service","Send to Service"]]);
+ draw(previous).onChange({target:{value:"send-to-service"}});
+ assert.deepEqual(saved,{...previous,doubleClickAction:"send-to-service"});
+ const reloaded=We(JSON.parse(JSON.stringify({bible:saved}))).bible;
+ assert.equal(draw(reloaded).value,"send-to-service");
+ draw(reloaded).onChange({target:{value:"go-live"}});
+ assert.equal(saved.doubleClickAction,"go-live");
+ assert.equal(draw({doubleClickAction:"invalid"}).value,"go-live");
+ assert.ok(html.includes('M.jsx(HwpBibleDoubleClickSetting,{bible:o.bible,onChange:value=>c("bible",value)})'));
+});
+
+test("double-click imports the selected Scripture in both modes and only takes it live when selected",async()=>{
+ const read=(first,last,from=0)=>{const start=html.indexOf(first,from),end=html.indexOf(last,start);assert.ok(start>=0&&end>start);return html.slice(start,end)};
+ const start=html.indexOf("function sr()");
+ const action=read("function hwpBibleDoubleClickAction(","function HwpBibleDoubleClickSetting(");
+ const importer=read("async function y(versions","const perSlide=",start);
+ const callback=read("onDoubleClick:event=>{event.preventDefault();const range=hwpBibleRightClickRange",",children:",start).slice("onDoubleClick:".length);
+ const rangeSource=read("function hwpBibleRightClickRange(","function HwpBibleTranslationCascade(");
+ const range=new Function(rangeSource+";return hwpBibleRightClickRange;")();
+ const reducerCase=read("case`import-scripture`:", "case`update-theme`:");
+ let nextId=0;
+ const slide={id:"new-scripture-slide"},service={id:"service",hwpScheduleId:"schedule",items:[]};
+ const reduce=new Function("hwpActiveService","hwpBuildScriptureSlides","hwpDefineBibleTranslationTags","hwpServiceAppendPresentation","hwpApplyScriptureLayout","w","Ee","Ce",
+  "return (e,t)=>{switch(t.type){"+reducerCase+"}}")
+  (()=>service,()=>({i:"Public domain",a:{id:"group"},s:[slide]}),tags=>tags,(p,id)=>({...p,items:[{id:"row",presentationId:id}]}),doc=>doc,()=>String(++nextId),p=>p,()=>[{index:0,slide}]);
+ for(const [preference,goLive] of [[undefined,true],["go-live",true],["send-to-service",false]]){
+  const bible={doubleClickAction:preference},live={slideId:"old-cue",presentationId:"old-presentation",audienceOn:true,stageOn:true,logoOn:true};
+  const seed={doc:{presentations:[],themes:[{id:"theme_scripture"}],libraries:[{id:"library"}],playlists:[service],tags:[],settings:{bible,screens:{}}},session:{mode:"bible",playlistId:service.id,bibleChapter:1,versesPerSlide:2},live};
+  const book={name:"John"},ready=[];
+  // Mount the actual double-click callback and importer with a local Bible and a fixture service.
+  const make=new Function("e","t","hwpActiveService","hwpLoadBibleSelection","bt","St","hwpBibleChosenTranslations","hwpBibleRightClickRange","f","ready",
+   'const r=[f],h=2,g=4,viewTranslation="KJV",previewResult=null,bibleImportBusy={current:false},inlineBibleChoices=["KJV"],inlineBibleCount=1;const setCreating=()=>{},setCreateError=()=>{},setCreateOpen=()=>{},setVerseMenu=()=>{},n=()=>{},hwpBiblePreviewKey=()=>"";'+action+importer+";return (r)=>"+callback);
+  const downloads=[];
+  const click=make(seed,payload=>ready.push(payload),()=>service,async(books,entry,view,chapter,first,last)=>{
+   downloads.push([first,last]);return {canonicalBook:"John",chapter,translationSets:[{translation:"KJV",verses:[{n:first,text:"Fixture verse"}]}]};
+  },[{id:"KJV"}],()=>true,()=>["KJV"],range,book,ready);
+  click(3)({preventDefault(){}});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(downloads,[[2,4]]);
+  assert.equal(ready.length,1);
+  assert.equal(ready[0].goLive,goLive);
+  const result=reduce(seed,ready[0]);
+  assert.equal(result.doc.playlists[0].items.length,1);
+  assert.equal(result.session.mode,"bible");
+  if(goLive){assert.equal(result.live.slideId,slide.id);assert.equal(result.live.logoOn,false)}
+  else assert.equal(result.live,live,"send-only leaves all output state untouched");
+ }
+ assert.ok(html.includes('setVerseMenu(null);void sendBibleSelection(start,end,true)'),"explicit Send to Live still takes the slide");
+});

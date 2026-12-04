@@ -153,18 +153,19 @@ test("Bible Create and live shortcuts dispatch complete explicit translation arr
  const events=[],loaded=[],chosen=['ESV','RVR1909','KJV'];
  // Bind the production function lexical scope exactly as sr() does.
  const bind=new Function('hwpBilingualVersions','e','f','r','h','g','bibleImportBusy','hwpActiveService','n','setCreating','setCreateError','hwpBiblePreviewKey','previewResult','viewTranslation','hwpLoadBibleSelection','t','setCreateOpen','setVerseMenu','hwpBibleChosenTranslations','bt','St','inlineBibleChoices','inlineBibleCount',
-  html.slice(start,end)+';return {y,sendBibleLive};');
+  html.slice(start,end)+';return {y,sendBibleSelection};');
  const book={name:'Acts'},selection={settings:{bible:cfg},playlists:[]};
- const {y,sendBibleLive}=bind(helpers.hwpBilingualVersions,{doc:selection,session:{versesPerSlide:1,bibleChapter:2}},book,[book],38,38,{current:false},()=>({}),()=>{},()=>{},()=>{},()=> 'preview',null,'KJV',
+ const {y,sendBibleSelection}=bind(helpers.hwpBilingualVersions,{doc:selection,session:{versesPerSlide:1,bibleChapter:2}},book,[book],38,38,{current:false},()=>({}),()=>{},()=>{},()=>{},()=> 'preview',null,'KJV',
   async(_books,_book,_view,chapter,_start,_end,editions)=>{loaded.push(editions);return {canonicalBook:'Acts',chapter,translationSets:editions.map(translation=>({translation,verses:[{n:38,text:translation}]}))}},
   action=>events.push(action),()=>{},()=>{},()=>chosen,chosen.map(id=>({id})),()=>true,chosen,3);
  await y(chosen);
  await y(['KJV','ESV'],38,38,true);
- await sendBibleLive(38,38);
+ await sendBibleSelection(38,38,true);
+ await sendBibleSelection(38,38,false);
  await y(['NIV','RVR1960'],38,38,true,true);
- assert.deepEqual(loaded,[chosen,['KJV','ESV'],chosen,['NIV','RVR1960']]);
- assert.deepEqual(events.map(a=>[a.goLive,a.translationSets.map(v=>v.translation)]),[[false,chosen],[false,['KJV','ESV']],[true,chosen],[true,['NIV','RVR1960']]]);
- assert.ok(html.includes('onDoubleClick:()=>sendBibleLive(')||html.includes('onDoubleClick:()=>{sendBibleLive(')||/onDoubleClick:[^\n]+sendBibleLive/.test(html));
+ assert.deepEqual(loaded,[chosen,['KJV','ESV'],chosen,chosen,['NIV','RVR1960']]);
+ assert.deepEqual(events.map(a=>[a.goLive,a.translationSets.map(v=>v.translation)]),[[false,chosen],[false,['KJV','ESV']],[true,chosen],[false,chosen],[true,['NIV','RVR1960']]]);
+ assert.ok(html.includes('onDoubleClick:()=>sendBibleSelection(')||html.includes('onDoubleClick:()=>{sendBibleSelection(')||/onDoubleClick:[^\n]+sendBibleSelection/.test(html));
  assert.ok(html.includes('onCreate:versions=>y(versions'));
  assert.ok(html.includes('previewVersions=hwpBibleChosenTranslations'));
 });
