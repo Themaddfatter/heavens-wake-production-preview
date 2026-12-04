@@ -56,3 +56,15 @@ test('HWP uses the approved English and Spanish organization names on visible su
     assert.match(html.match(/<article id="es" lang="es">([\s\S]*?)<\/article>/)[1],/Sion Casa de Oración/);
   }
 });
+
+test('HWP standalone pages opt out of browser translation without changing authored languages',()=>{
+  for(const path of ['index.html','privacy.html','support.html']){
+    const html=read(path);
+    assert.match(html,/<html lang="en" translate="no">/);
+    assert.match(html,/<head>\s*<meta name="google" content="notranslate">/);
+    if(path!=='index.html'){
+      assert.match(html,/<a href="#es" lang="es">Español<\/a>/);
+      assert.match(html,/<article id="es" lang="es">/);
+    }
+  }
+});
