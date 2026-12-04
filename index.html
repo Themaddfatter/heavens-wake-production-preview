@@ -1349,7 +1349,7 @@ return At(String(data?.content||''),r,i);
 }async function kt(e,t,n,r,i){let a=`${e} ${t}:${n}${r===n?``:`-${r}`}`,o=`https://api.esv.org/v3/passage/text/?q=${encodeURIComponent(a)}&include-headings=false&include-footnotes=false&include-verse-numbers=true&include-short-copyright=false&include-passage-references=false&include-first-verse-numbers=true`,s=await fetch(o,{headers:{Authorization:`Token ${i}`}});if(!s.ok)throw Error(`ESV could not be loaded (${s.status}). Check the ESV API key.`);return At(((await s.json()).passages??[]).join(`
 `),n,r)}function At(e,t,n){let r=e.replace(/\u00a0/g,` `).replace(/<[^>]+>/g,``).trim(),i=r.split(/\[(\d+)\]|\((\d+)\)|(?:^|\n)\s*(\d+)\s+/).filter(e=>e!=null&&e!==``),a=[];for(let e=0;e<i.length;e+=1){let t=i[e];/^\d+$/.test(t)&&i[e+1]&&!/^\d+$/.test(i[e+1])&&(a.push({n:Number(t),text:i[e+1].replace(/\s+/g,` `).trim()}),e+=1)}let o=a.filter(e=>e.n>=t&&e.n<=n&&e.text);if(o.length)return o;if(!r)throw Error(`That passage came back empty`);return[{n:t,text:r}]}var jt={psalm:`Psalms`,psalms:`Psalms`,ps:`Psalms`,psa:`Psalms`,"song of songs":`Song of Solomon`,"song of solomon":`Song of Solomon`,revelation:`Revelation`,revelations:`Revelation`,rev:`Revelation`,"1 cor":`1 Corinthians`,"2 cor":`2 Corinthians`,"1 thess":`1 Thessalonians`,"2 thess":`2 Thessalonians`,"1 tim":`1 Timothy`,"2 tim":`2 Timothy`,"1 pet":`1 Peter`,"2 pet":`2 Peter`,"1 john":`1 John`,"2 john":`2 John`,"3 john":`3 John`,matt:`Matthew`,mt:`Matthew`,mk:`Mark`,lk:`Luke`,jn:`John`,gen:`Genesis`,ex:`Exodus`,num:`Numbers`,deut:`Deuteronomy`,isa:`Isaiah`,eze:`Ezekiel`,dan:`Daniel`,hos:`Hosea`,obad:`Obadiah`,mic:`Micah`,hab:`Habakkuk`,zeph:`Zephaniah`,hag:`Haggai`,zech:`Zechariah`,mal:`Malachi`,phil:`Philippians`,col:`Colossians`,titus:`Titus`,philem:`Philemon`,heb:`Hebrews`,jas:`James`};function Mt(e,t){let n=e.trim().toLowerCase(),r=jt[n],found=r?t.find(book=>book.name.toLowerCase()===r.toLowerCase()):t.find(book=>book.name.toLowerCase()===n)??t.find(book=>book.name.toLowerCase().startsWith(n))??t.find(book=>book.abbrev.toLowerCase()===n);if(found)return found;if(typeof HWP_SPANISH_BOOKS!==`undefined`&&Array.isArray(t)&&t.length===HWP_SPANISH_BOOKS.length){let key=hwpNormalizeBook(e),index=HWP_SPANISH_BOOKS.findIndex(book=>hwpNormalizeBook(book)===key);if(index<0&&key.length>=3)index=HWP_SPANISH_BOOKS.findIndex(book=>hwpNormalizeBook(book).startsWith(key));if(index>=0)return t[index]}return undefined}function Nt(e,t){let n=e.trim().match(/^(.+?)\s+(\d+)(?::\s*(\d+))?(?:\s*[-–—]\s*(\d+))?$/i);if(!n)return null;let r=n[1].trim(),i=Number(n[2]),a=t?Mt(r,t):void 0;if(t&&!a)return null;let o=a?.chapters[i-1];if(t&&!o)return null;let s=n[3]?Number(n[3]):1,c=n[4]?Number(n[4]):n[3]?s:o?.length??s;return n[3]||n[4]||o||(c=s),c<s&&(c=s),o&&(c=Math.min(c,o.length)),o&&(s<1||s>o.length)?null:{bookName:a?.name??Pt(r),chapter:i,start:s,end:c,book:a}}function Pt(e){return e.split(/\s+/).map(e=>e.length<=2&&/\d/.test(e)?e.toUpperCase():e[0]?.toUpperCase()+e.slice(1).toLowerCase()).join(` `)}async function Ft(e,t,n){let r=xt(e);if(r.file){let n=It(await Tt(e),t);if(!n)throw Error(`That verse is not in this translation`);return n}if(!n||!St(e,n))throw Error(`${r.name} requires a license or API key`);let i=Math.min(...t.verses),a=Math.max(...t.verses),o=await Dt(e,t.book,t.chapter,i,a,n),s=t.verses.map(e=>{let n=o.find(t=>t.n===e);return n?t.numbered?`${e}  ${n.text}`:n.text:null});if(s.some(e=>e==null))throw Error(`That verse is not in this translation`);return s.join(`
 `)}function It(e,t){let n=Mt(t.book,e),r=n?.chapters[t.chapter-1];if(!n||!r)return null;let i=t.verses.map(e=>{let n=r[e-1];return n?t.numbered?`${e}  ${n}`:n:null});return i.some(e=>e==null)?null:i.join(`
-`)}function Lt(e,t,n,r){return`${e} ${t}:${n}${r===n?``:`–${r}`}`}function Rt(e){if(!e)return;if(e.scripture)return e.scripture;let t=(e.objects||[]).find(e=>e.binding===`reference`)?.text;if(!t)return;let n=Nt(t);if(!n)return;let r=pe(e).trim().match(/^(\d+)\s+/);if(r){let e=Number(r[1]);if(e>=n.start&&e<=n.end)return{book:n.bookName,chapter:n.chapter,verses:[e],numbered:!0}}let i=[];for(let e=n.start;e<=n.end;e++)i.push(e);return{book:n.bookName,chapter:n.chapter,verses:i,numbered:!1}}function j(e,t,n){let r=n===void 0?e.session.activePresentationId:n;if(!r)return e;let i=!1,a=e.doc.presentations.map(e=>{if(e.id!==r)return e;let n=t(e);return n===e?e:(i=!0,{...hwpCaptureSermonTitleEdits(e,n),updatedAt:Date.now()})});return i?{...e,doc:{...e.doc,presentations:a}}:e}function zt(e,t){let n=t===void 0?e.session.activePresentationId:t;return e.doc.presentations.find(e=>e.id===n)??null}function Bt(e,t,n){let r=!1,i=e.slides.map(e=>{if(e.id!==t)return e;let i=n(e);return i!==e&&(r=!0),i});return r?{...e,slides:i}:e}function Vt(e){if(e.session.editingTemplateId){let t=e.doc.themes.find(t=>t.id===e.session.editingTemplateId);return t?ye(t):null}let t=zt(e);return t?t.slides.find(t=>t.id===e.session.selectedSlideIds[0])??null:null}function Ht(e,t,n){let r=e.session.editingTemplateId;if(!r)return null;let i=e.doc.themes.find(e=>e.id===r);if(!i)return null;let a={..._e(t(ye(i)),i.name,i.id,i.category),hwpStandalonePreview:true,...(i.hwpSermonTitleLayoutVersion?{hwpSermonTitleLayoutVersion:i.hwpSermonTitleLayoutVersion}:{})},o={...e.doc,themes:e.doc.themes.map(e=>e.id===r?a:e)};return{...e,doc:o,session:n??e.session}}function Ut(e,t=e.groupId){let n=structuredClone(e);return n.id=w(),n.groupId=t,n.hotkey=``,n.objects=n.objects.map(e=>({...e,id:w()})),n}function Wt(e,t,n){let r=e.doc.presentations.find(e=>e.id===t);if(!r)return e;let i=Ce(r,{allGroups:!0})[n];return!i||!i.slide.enabled?e:{...e,session:{...e.session,activePresentationId:t,selectedSlideIds:[i.slide.id],selectedObjectIds:[],inspectorTab:e.session.inspectorTab===`shape`||e.session.inspectorTab===`text`||e.session.inspectorTab===`build`?`slide`:e.session.inspectorTab},live:{...e.live,lookupTarget:null,lookupPresentation:null,presentationId:t,slideId:i.slide.id,cueIndex:n,logoOn:!1,welcomeOn:!1}}}function Gt(e,t){let n=e.session.selectedObjectIds.length>0,r=t.length>0,i=e.session.inspectorTab;const slide=Vt(e);if(r&&slide&&t.every(id=>slide.objects.find(o=>o.id===id)?.kind==='text')&&(i==='shape'||i==='slide'||i==='presentation'))i='text';return!n&&r&&(i===`slide`||i===`presentation`)&&(i=`shape`),n&&!r&&(i===`shape`||i===`text`||i===`build`)&&(i=`slide`),{...e.session,selectedObjectIds:t,inspectorTab:i}}function hwpReorderFolderBlock(folders,ids,target,after=false){const selected=new Set(ids),moving=folders.filter(f=>selected.has(f.id));if(!moving.length||selected.has(target))return folders;const remaining=folders.filter(f=>!selected.has(f.id)),at=remaining.findIndex(f=>f.id===target);if(at<0)return folders;remaining.splice(at+(after?1:0),0,...moving);return remaining}
+`)}function Lt(e,t,n,r){return`${e} ${t}:${n}${r===n?``:`–${r}`}`}function Rt(e){if(!e)return;if(e.scripture)return e.scripture;let t=(e.objects||[]).find(e=>e.binding===`reference`)?.text;if(!t)return;let n=Nt(t);if(!n)return;let r=pe(e).trim().match(/^(\d+)\s+/);if(r){let e=Number(r[1]);if(e>=n.start&&e<=n.end)return{book:n.bookName,chapter:n.chapter,verses:[e],numbered:!0}}let i=[];for(let e=n.start;e<=n.end;e++)i.push(e);return{book:n.bookName,chapter:n.chapter,verses:i,numbered:!1}}function j(e,t,n){let r=n===void 0?e.session.activePresentationId:n;if(!r)return e;let i=!1,a=e.doc.presentations.map(e=>{if(e.id!==r)return e;let n=t(e);return n===e?e:(i=!0,{...hwpCaptureSermonTitleEdits(e,n),updatedAt:Date.now()})});return i?{...e,doc:{...e.doc,presentations:a}}:e}function zt(e,t){let n=t===void 0?e.session.activePresentationId:t;return e.doc.presentations.find(e=>e.id===n)??null}function Bt(e,t,n){let r=!1,i=e.slides.map(e=>{if(e.id!==t)return e;let i=n(e);return i!==e&&(r=!0),i});return r?{...e,slides:i}:e}function Vt(e){if(e.session.editingTemplateId){let t=e.doc.themes.find(t=>t.id===e.session.editingTemplateId);return t?ye(t):null}let t=zt(e);return t?t.slides.find(t=>t.id===e.session.selectedSlideIds[0])??null:null}function Ht(e,t,n){let r=e.session.editingTemplateId;if(!r)return null;let i=e.doc.themes.find(e=>e.id===r);if(!i)return null;let a={..._e(t(ye(i)),i.name,i.id,i.category),hwpStandalonePreview:true,...(i.hwpSermonTitleLayoutVersion?{hwpSermonTitleLayoutVersion:i.hwpSermonTitleLayoutVersion}:{})},o={...e.doc,themes:e.doc.themes.map(e=>e.id===r?a:e)};return{...e,doc:o,session:n??e.session}}function Ut(e,t=e.groupId){let n=structuredClone(e);return n.id=w(),n.groupId=t,n.hotkey=``,n.objects=n.objects.map(e=>({...e,id:w()})),n}function Wt(e,t,n){let r=e.doc.presentations.find(e=>e.id===t);if(!r)return e;let i=Ce(r,{allGroups:!0}).find(cue=>cue.index===n);return!i||!i.slide.enabled?e:{...e,session:{...e.session,activePresentationId:t,selectedSlideIds:[i.slide.id],selectedObjectIds:[],inspectorTab:e.session.inspectorTab===`shape`||e.session.inspectorTab===`text`||e.session.inspectorTab===`build`?`slide`:e.session.inspectorTab},live:{...e.live,lookupTarget:null,lookupPresentation:null,presentationId:t,slideId:i.slide.id,cueIndex:n,logoOn:!1,welcomeOn:!1}}}function Gt(e,t){let n=e.session.selectedObjectIds.length>0,r=t.length>0,i=e.session.inspectorTab;const slide=Vt(e);if(r&&slide&&t.every(id=>slide.objects.find(o=>o.id===id)?.kind==='text')&&(i==='shape'||i==='slide'||i==='presentation'))i='text';return!n&&r&&(i===`slide`||i===`presentation`)&&(i=`shape`),n&&!r&&(i===`shape`||i===`text`||i===`build`)&&(i=`slide`),{...e.session,selectedObjectIds:t,inspectorTab:i}}function hwpReorderFolderBlock(folders,ids,target,after=false){const selected=new Set(ids),moving=folders.filter(f=>selected.has(f.id));if(!moving.length||selected.has(target))return folders;const remaining=folders.filter(f=>!selected.has(f.id)),at=remaining.findIndex(f=>f.id===target);if(at<0)return folders;remaining.splice(at+(after?1:0),0,...moving);return remaining}
 function hwpUniqueFolderName(folders,name){const names=new Set(folders.map(f=>String(f.name).toLowerCase()));let next=name,n=2;while(names.has(next.toLowerCase()))next=name+" "+n++;return next}
 function hwpSelectFolderIds(ids,id,event,ordered){if(event.shiftKey&&ids.length){const a=ordered.indexOf(ids[ids.length-1]),b=ordered.indexOf(id);if(a>=0&&b>=0)return [...new Set([...ids,...ordered.slice(Math.min(a,b),Math.max(a,b)+1)])]}return event.ctrlKey||event.metaKey?ids.includes(id)?ids.filter(x=>x!==id):[...ids,id]:[id]}
 function hwpTransferIds(event,type){try{const data=JSON.parse(event.dataTransfer.getData(type));return Array.isArray(data)?data.filter(id=>typeof id==="string"):[]}catch{return []}}
@@ -1498,11 +1498,37 @@ function hwpEnsureSermonTitleLibrary(doc,themes){
  }
  return presentations===doc.presentations&&settings===doc.settings?doc:{...doc,presentations,settings};
 }
+// Older authored Title designs used placeholder captions instead of bindings.
+function hwpTitlePlaceholderBinding(value){
+ const text=String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[—–()_-]+/g," ").replace(/\s+/g," ").trim();
+ if(/^(?:sermon title (?:english|ingles)|titulo del sermon (?:ingles|english))$/.test(text))return "hwpSermonTitleEn";
+ if(/^(?:sermon title (?:spanish|espanol)|titulo del sermon(?: (?:espanol|spanish))?)$/.test(text))return "hwpSermonTitleEs";
+ if(/^(?:speaker name|nombre del predicador|nombre del orador)$/.test(text))return "hwpSermonSpeaker";
+ if(/^(?:main scripture|escritura principal|pasaje principal)$/.test(text))return "hwpSermonMainScriptureBilingual";
+ if(/^(?:sermon series|serie del sermon|serie de sermones)$/.test(text))return "hwpSermonSeriesBilingual";
+ return null;
+}
+function hwpBindLegacyTitlePlaceholders(objects){
+ const exact=new Set(hwpSermonTitleFields("bilingual").map(field=>field[0])),bound=new Set();
+ return (objects||[]).flatMap(o=>{
+  if(o.kind!=="text")return [o];
+  const inferred=hwpTitlePlaceholderBinding(o.text)||(!String(o.text||"").trim()?hwpTitlePlaceholderBinding(o.name):null);
+  const binding=exact.has(o.binding)?o.binding:(!o.binding?inferred:null);
+  if(!binding)return [o];
+  if(bound.has(binding)&&inferred===binding)return [];
+  bound.add(binding);
+  return [binding===o.binding?o:{...o,binding}];
+ });
+}
+function hwpIsSermonTitleTemplateSlide(slide){
+ const objects=(slide?.objects||[]).filter(o=>o.kind==="text"&&String(o.text||"").trim());
+ return !slide?.hwpSermonTitleData&&objects.length>0&&objects.every(o=>hwpTitlePlaceholderBinding(o.text))&&objects.some(o=>["hwpSermonTitleEn","hwpSermonTitleEs"].includes(hwpTitlePlaceholderBinding(o.text)));
+}
 function hwpSermonTitleThemeFromLibrary(doc,theme){
  const source=hwpLinkedSermonTitleSource(doc),slide=hwpSermonTitleSourceSlide(source);
  if(!slide||!theme)return theme;
  const normalized=Ee({...source,slides:[slide]},1920,1080).slides[0];
- const next={...theme,..._e(normalized,"Sermon Title",HWP_SERMON_TITLE_THEME,"sermon-title"),hwpStandalonePreview:true,hwpSermonTitleLayoutVersion:3};
+ const next={...theme,..._e({...normalized,objects:hwpBindLegacyTitlePlaceholders(normalized.objects)},"Sermon Title",HWP_SERMON_TITLE_THEME,"sermon-title"),hwpStandalonePreview:true,hwpSermonTitleLayoutVersion:3};
  return JSON.stringify(next)===JSON.stringify(theme)?theme:next;
 }
 function hwpLinkSermonTitlePresentation(doc,id){
@@ -1573,7 +1599,10 @@ function hwpRepairUnpublishedTitleSlide(slide,template,width,height){
 }
 function hwpPopulateSermonTitleObject(object,text){
  const next={...object,text,runs:[]};
- if(next.hwpTextScreens)next.hwpTextScreens=Object.fromEntries(Object.entries(next.hwpTextScreens).map(([key,screen])=>[key,{...screen,text,runs:[],savedText:text,savedRuns:[]}]));
+ delete next.hwpTextOverride;
+ if(next.hwpTextScreens)next.hwpTextScreens=Object.fromEntries(Object.entries(next.hwpTextScreens).map(([key,screen])=>{
+  const value={...screen,text,runs:[],savedText:text,savedRuns:[],contentEdited:false};delete value.hwpTextOverride;return [key,value];
+ }));
  return next;
 }
 function hwpRefreshSermonTitles(doc){
@@ -1606,21 +1635,24 @@ function hwpRefreshSermonTitles(doc){
   const slides=p.slides.map(s=>{
    if(!s.hwpSermonTitleData)return p.hwpSermonTitleReused?s:hwpRepairUnpublishedTitleSlide(s,themes.find(t=>t.id===HWP_SERMON_TITLE_THEME)?.canvasObjects,p.width||1920,p.height||1080);
    const override=p.hwpSermonTitleOverrides?.[s.id];
-   if(override&&(override.themeId||s.themeId)!==HWP_SERMON_TITLE_SINGLE_THEME){const data=hwpLocalizedSermonTitleData(s.hwpSermonTitleData);const objects=hwpRestoreSermonTitleBoxes(structuredClone(override.objects),themes.find(t=>t.id===HWP_SERMON_TITLE_THEME)?.canvasObjects,s.id,1920,1080,data).map(o=>{
-    if(o.kind!=="text"||!hwpSermonTitleFields("bilingual").slice(0,2).some(field=>field[0]===o.binding)||!data[o.binding])return o;
-    const existing=String(o.text||"").trim(),placeholder=/^(?:Sermon Title\s*(?:[—–-]\s*|\()(?:English|Spanish)\)?|Título del sermón)$/i.test(existing);
+   if(override&&(override.themeId||s.themeId)!==HWP_SERMON_TITLE_SINGLE_THEME){const data=hwpLocalizedSermonTitleData(s.hwpSermonTitleData);const objects=hwpRestoreSermonTitleBoxes(hwpBindLegacyTitlePlaceholders(structuredClone(override.objects)),themes.find(t=>t.id===HWP_SERMON_TITLE_THEME)?.canvasObjects,s.id,1920,1080,data).map(o=>{
+    if(o.kind!=="text"||!hwpSermonTitleFields("bilingual").some(field=>field[0]===o.binding)||!data[o.binding])return o;
+    const existing=String(o.text||"").trim(),placeholder=hwpTitlePlaceholderBinding(existing)===o.binding;
     if(!existing||placeholder||existing===override.titleData?.[o.binding]||existing===data.hwpSermonTitle&&o.binding!==(data.hwpSermonSourceLanguage==="es"?"hwpSermonTitleEs":"hwpSermonTitleEn"))return hwpPopulateSermonTitleObject(o,data[o.binding]);
     if(existing===data[o.binding]&&Object.values(o.hwpTextScreens||{}).some(screen=>!String(screen.text||"").trim()))return hwpPopulateSermonTitleObject(o,data[o.binding]);
     return o;
    });return {...s,hwpSermonTitleData:data,objects,background:structuredClone(override.background),themeId:override.themeId||s.themeId};}
-   const data=hwpLocalizedSermonTitleData(s.hwpSermonTitleData),theme=themes.find(t=>t.id===HWP_SERMON_TITLE_THEME);if(override&&(override.themeId||s.themeId)===HWP_SERMON_TITLE_SINGLE_THEME){const title=override.objects?.find(o=>o.binding==="hwpSermonTitle")?.text,lang=data.hwpSermonSourceLanguage||(!data.hwpSermonTitleEn&&data.hwpSermonTitleEs?"es":"en");if(title!=null)data[lang==="es"?"hwpSermonTitleEs":"hwpSermonTitleEn"]=title}const objects=(theme.canvasObjects||[]).map((o,i)=>{
+   const data=hwpLocalizedSermonTitleData(s.hwpSermonTitleData),theme=themes.find(t=>t.id===HWP_SERMON_TITLE_THEME);if(override&&(override.themeId||s.themeId)===HWP_SERMON_TITLE_SINGLE_THEME){const title=override.objects?.find(o=>o.binding==="hwpSermonTitle")?.text,lang=data.hwpSermonSourceLanguage||(!data.hwpSermonTitleEn&&data.hwpSermonTitleEs?"es":"en");if(title!=null)data[lang==="es"?"hwpSermonTitleEs":"hwpSermonTitleEn"]=title}const objects=hwpRestoreSermonTitleBoxes(hwpBindLegacyTitlePlaceholders(theme.canvasObjects),null,s.id).map((o,i)=>{
     const next={...structuredClone(o),id:s.id+"_"+i};
     return HWP_SERMON_TITLE_FIELDS.some(field=>field[0]===o.binding)?hwpPopulateSermonTitleObject(next,data[o.binding]||""):next;
    });
    return {...s,hwpSermonTitleData:data,background:structuredClone(theme.background),objects,themeId:theme.id};
   });
-  const next=p.hwpSermonTitleReused?{...p,slides:slides.map(slide=>slide.hwpSermonTitleData?Ee({...p,width:1920,height:1080,slides:[slide]},p.width||1920,p.height||1080).slides[0]:slide)}:
-   {...Ee({...p,width:1920,height:1080,themeId:slides[0]?.themeId||p.themeId,slides},doc.settings.screens.audienceWidth||1920,doc.settings.screens.audienceHeight||1080),updatedAt:p.updatedAt};
+  const existingGroupIds=new Set((p.groups||[]).map(g=>g.id));
+  const repairedGroups=[...(p.groups||[]),...[...new Set(slides.filter(s=>s.hwpSermonTitleData&&s.groupId&&!existingGroupIds.has(s.groupId)).map(s=>s.groupId))].map(id=>({id,name:"Sermon Title",color:"#c4a574"}))];
+  const carrier=repairedGroups.length===(p.groups||[]).length?p:{...p,groups:repairedGroups};
+  const next=p.hwpSermonTitleReused?{...carrier,slides:slides.map(slide=>slide.hwpSermonTitleData?Ee({...p,width:1920,height:1080,slides:[slide]},p.width||1920,p.height||1080).slides[0]:slide)}:
+   {...Ee({...carrier,width:1920,height:1080,themeId:slides[0]?.themeId||p.themeId,slides},doc.settings.screens.audienceWidth||1920,doc.settings.screens.audienceHeight||1080),updatedAt:p.updatedAt};
   if(JSON.stringify(next)===JSON.stringify(p))return [p];changed=true;return [next];
  });
  if(!changed)return doc;
@@ -1628,8 +1660,19 @@ function hwpRefreshSermonTitles(doc){
  return {...doc,themes,presentations,playlists};
 }
 function hwpServiceSermonTitleCue(presentation,row){
- const cues=presentation?Ce(presentation,{allGroups:true}).filter(c=>c.slide.enabled&&(!row?.hwpSermonTitleSlideId||c.slide.id===row.hwpSermonTitleSlideId)):[];
- return cues.find(c=>c.slide.hwpSermonTitleData)||cues[0];
+ const cues=presentation?Ce(presentation,{allGroups:true}).filter(c=>c.slide.enabled!==false&&(!row?.hwpSermonTitleSlideId||c.slide.id===row.hwpSermonTitleSlideId)):[];
+ return cues.find(c=>c.slide.hwpSermonTitleData)||null;
+}
+function hwpFindPublishedSermonTitle(doc,service){
+ if(!service)return null;
+ const byId=new Map(doc.presentations.map(p=>[p.id,p]));
+ const rows=(service.items||[]).filter(row=>row.hwpScheduleSync==="sermon-title"||service.hwpScheduleId&&byId.get(row.presentationId)?.hwpSermonTitleServiceId===service.hwpScheduleId);
+ for(const row of rows){
+  const presentation=byId.get(row.presentationId);
+  const cue=hwpServiceSermonTitleCue(presentation,row);
+  if(cue)return {presentationId:presentation.id,cueIndex:cue.index,serviceItemId:row.id,slideId:cue.slide.id};
+ }
+ return null;
 }
 function hwpCanSetSermonTitleSlide(doc,presentation,slide){
  if(!presentation||!slide||presentation.category==="song"||presentation.category==="scripture"||slide.scripture)return false;
@@ -1665,20 +1708,18 @@ function HwpSetSermonTitleSlideMenu({state,dispatch,presentationId,slideId,servi
 }
 function hwpSermonTitleButtonTarget(doc,service){
  const manual=hwpManualSermonTitleTarget(doc,service);if(manual)return manual;
- const row=service?.items.find(r=>r.hwpScheduleSync==="sermon-title");
- const published=row&&doc.presentations.find(p=>p.id===row.presentationId);
- const publishedCue=hwpServiceSermonTitleCue(published,row);
- if(publishedCue)return {presentationId:published.id,cueIndex:publishedCue.index,serviceItemId:row.id,slideId:publishedCue.slide.id};
+ const published=hwpFindPublishedSermonTitle(doc,service);
+ if(published)return published;
  const source=hwpLinkedSermonTitleSource(doc),cue=source&&Ce(source,{allGroups:true}).find(c=>c.slide.enabled);
  return cue?{presentationId:source.id,cueIndex:cue.index,slideId:cue.slide.id}:null;
 }
 function HwpSermonTitleButton({state,dispatch}){
  const {toast}=N(),service=hwpActiveService(state.doc.playlists,state.session.playlistId),[syncStatus,setSyncStatus]=l.useState("idle"),requestRef=l.useRef(null),currentService=l.useRef(null);
  const serviceId=service?.hwpScheduleId||null;currentService.current=serviceId;
- const row=service?.items.find(r=>r.hwpScheduleSync==="sermon-title");
- const p=row&&state.doc.presentations.find(p=>p.id===row.presentationId),cue=hwpServiceSermonTitleCue(p,row);
- const needsBilingualSync=!!cue&&!Object.hasOwn(cue.slide.hwpSermonTitleData||{},"hwpSermonTitleEn");
- const target=hwpSermonTitleButtonTarget(state.doc,service);
+ const published=hwpFindPublishedSermonTitle(state.doc,service);
+ const slide=published&&state.doc.presentations.find(p=>p.id===published.presentationId)?.slides.find(s=>s.id===published.slideId);
+ const needsBilingualSync=!!slide&&!Object.hasOwn(slide.hwpSermonTitleData||{},"hwpSermonTitleEn");
+ const target=hwpSermonTitleButtonTarget(state.doc,service),manual=hwpManualSermonTitleTarget(state.doc,service);
  const active=!!target&&state.live.presentationId===target.presentationId&&state.live.slideId===target.slideId&&!state.live.logoOn&&!state.live.welcomeOn;
  async function syncTitle(notify=false){
   if(!serviceId){if(notify)toast("Select a published service schedule first");return}
@@ -1692,8 +1733,8 @@ function HwpSermonTitleButton({state,dispatch}){
   }catch(error){if(currentService.current===serviceId){setSyncStatus("error");if(notify)toast("Could not synchronize the published sermon title. Try again.")}}
   finally{if(requestRef.current===request)requestRef.current=null}
  }
- l.useEffect(()=>{setSyncStatus("idle");if(serviceId&&(!cue||needsBilingualSync))void syncTitle();},[serviceId,!!cue,needsBilingualSync]);
- return M.jsx("button",{type:"button",className:F("iconbtn","hwp-sermon-title-action",active&&"active"),title:"Sermon Title","data-tip":"Sermon Title","aria-label":"Sermon Title","aria-pressed":active,"aria-busy":syncStatus==="loading",onClick:()=>{if(target){dispatch({type:"trigger",presentationId:target.presentationId,cueIndex:target.cueIndex,serviceItemId:target.serviceItemId});return}if(!hwpLinkedSermonTitleSource(state.doc)){toast("Link a Sermon Title presentation in Settings → General");return}toast("The linked Sermon Title presentation has no enabled slides")},children:M.jsx("svg",{width:17,height:17,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:1.8,strokeLinecap:"round",strokeLinejoin:"round","aria-hidden":true,children:M.jsx("path",{d:"M4 5h16M12 5v14M8 19h8M4 5v3M20 5v3"})})});
+ l.useEffect(()=>{setSyncStatus("idle");if(serviceId&&(!published||needsBilingualSync))void syncTitle();},[serviceId,!!published,needsBilingualSync]);
+ return M.jsx("button",{type:"button",className:F("iconbtn","hwp-sermon-title-action",active&&"active"),title:"Sermon Title","data-tip":"Sermon Title","aria-label":"Sermon Title","aria-pressed":active,"aria-busy":syncStatus==="loading",onClick:()=>{if(serviceId&&!published&&!manual&&syncStatus!=="missing"){if(syncStatus==="found"){window.dispatchEvent(new Event("hwp-cloud-reload"));toast("Waiting for the published sermon title to load.")}else if(syncStatus==="loading"){toast("Checking for the published sermon title.")}else void syncTitle(true);return}if(target){dispatch({type:"trigger",presentationId:target.presentationId,cueIndex:target.cueIndex,serviceItemId:target.serviceItemId});return}if(!hwpLinkedSermonTitleSource(state.doc)){toast("Link a Sermon Title presentation in Settings → General");return}toast("The linked Sermon Title presentation has no enabled slides")},children:M.jsx("svg",{width:17,height:17,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:1.8,strokeLinecap:"round",strokeLinejoin:"round","aria-hidden":true,children:M.jsx("path",{d:"M4 5h16M12 5v14M8 19h8M4 5v3M20 5v3"})})});
 }
 
 function Kt(e){let t=hwpEnsurePointTemplate(hwpEnsureDualScriptureTheme(hwpCleanScriptureFolderReferences(hwpNormalizeMediaFolders(hwpRefreshSermonTitles(e.doc))))),required=hwpLabelRegistryForPresentations(t);if(JSON.stringify(required)!==JSON.stringify(t.labels))t={...t,labels:required};let n=e.session.libraryId;t.libraries.some(e=>e.id===n)||(n=t.libraries[0]?.id??``);let r=e.session.playlistId;r&&!t.playlists.some(e=>e.id===r)&&(r=t.playlists[0]?.id??null);let i=e.session.activePresentationId;i&&!t.presentations.some(e=>e.id===i)&&(i=t.presentations[0]?.id??null),e.session.mode===`reflow`&&(e={...e,session:{...e.session,mode:`show`}});let a=t.presentations.find(e=>e.id===i)??null,o=e.session.selectedSlideIds.filter(id=>t.presentations.some(p=>p.slides.some(slide=>slide.id===id))),s=a?.slides.find(e=>e.id===o[0]),c=e.session.editingTemplateId?t.themes.find(t=>t.id===e.session.editingTemplateId)??null:null,l=c?ye(c).objects:s?.objects,u=e.session.selectedObjectIds.filter(e=>l?.some(t=>t.id===e)),d=t.themes.map(e=>typeof e.category===`string`&&e.category.trim()?e:{...e,category:e.id===t.defaultScriptureThemeId||/scripture/i.test(e.name)?`scripture`:`song`}),f=d.some((e,n)=>e!==t.themes[n]),p=t.presentations,m=!1;let audienceW=t.settings?.screens?.audienceWidth||1920,audienceH=t.settings?.screens?.audienceHeight||1080;const configuredScriptureDoc=t,configuredScriptureLabels=t.labels||[];p=t.presentations.map(e=>{let t=e.id===`pres_background`?e:Ee(e,audienceW,audienceH);t=hwpRepairPresentationLabels(configuredScriptureDoc,t);if(t.category===`scripture`){const defaultLabel=hwpScriptureConfiguredLabel(configuredScriptureDoc);const groups=t.groups.map(group=>{const matching=configuredScriptureLabels.find(label=>label.id===group.labelId&&label.categoryId===`scripture`);const target=matching||(group.name===`Reading`?defaultLabel:null);return target&&(group.name!==target.name||group.color!==target.color||group.labelId!==target.id)?{...group,name:target.name,color:target.color,labelId:target.id}:group});if(groups.some((group,index)=>group!==t.groups[index])){t={...t,groups};m=!0}}let n=t.slides.map(slide=>{let e=hwpStripBibleBadge(slide);if(e.scripture)return hwpNormalizeDualSlideSafely(e,configuredScriptureDoc,t.width,t.height);const inferredScripture=Rt(e);return inferredScripture?{...e,scripture:inferredScripture}:e});n.some((t,n)=>t!==e.slides[n])&&(t={...t,slides:n});t=hwpScriptureEditionSummary(t);let r=new Set(t.groups.map(e=>e.id)),i=t.arrangements.map(e=>({...e,order:e.order.filter(e=>r.has(e))})),a=t.arrangementId;return i.some(e=>e.id===a)||(a=i[0]?.id??``),a!==t.arrangementId||i.some((e,n)=>e.order.length!==t.arrangements[n]?.order.length)?(m=!0,{...t,arrangements:i,arrangementId:a}):(t!==e&&(m=!0),t)}),p.some(e=>e.id===`pres_background`)||(p=[hwpRepairPresentationLabels(configuredScriptureDoc,mt()),...p],m=!0);let h=t.presentations.find(t=>t.id===e.live.presentationId),g=e.live;e.live.presentationId&&!h&&e.live.lookupPresentation?.id!==e.live.presentationId?g={...g,presentationId:null,slideId:null,cueIndex:null}:g.slideId&&h&&!h.slides.some(e=>e.id===g.slideId)&&(g={...g,slideId:null}),g.mediaId&&!t.media.some(e=>e.id===g.mediaId)&&(g={...g,mediaId:null,mediaPlaying:!1}),g.audioId&&!t.media.some(e=>e.id===g.audioId)&&(g={...g,audioId:null,audioPlaying:!1}),g.messageId&&!t.messages.some(e=>e.id===g.messageId)&&(g={...g,messageId:null});let _=g.propIds.filter(e=>t.props.some(t=>t.id===e));return _.length!==g.propIds.length&&(g={...g,propIds:_}),{doc:{...m||f?{...t,presentations:p,themes:d}:t,settings:We(t.settings),playlists:t.playlists.map(p=>{const themes=t.settings?.serviceThemes||{},theme=themes[p.hwpScheduleTemplateId]||themes[hwpServiceThemeType(p)];return hwpApplyServiceThemeToPlaylist(p,p.hwpScheduleId&&(p.hwwSongHeaderMode||hwpServiceThemeType(p)||theme?.songHeaderVersion)?hwpDefaultSongTheme(theme||{}):theme,t.presentations)}),labels:hwpNormalizeLabels(t.labels?.length?t.labels:Ge,!t.labelCategoriesVersion),labelCategories:hwpNormalizeLabelCategories(t.labelCategories),labelCategoriesVersion:1,tags:t.tags?.length?t.tags:Ke,cameraViews:t.cameraViews??[],scenes:t.scenes?.length?t.scenes:[Ye()],stageLayouts:t.stageLayouts?.length?t.stageLayouts:Je(),activeStageLayoutId:t.activeStageLayoutId||`layout_standard`},live:g,session:{...e.session,libraryId:n,playlistId:r,activePresentationId:i,selectedSlideIds:o,selectedObjectIds:u,editingTemplateId:c?e.session.editingTemplateId:null}}}
@@ -4364,7 +4405,9 @@ function hwpServiceRowPermitsSlide(row,slideId){
 }
 function hwpServiceRowCues(presentation,row){
  const cues=presentation?Ce(presentation,{allGroups:true}):[];
- return row?.hwpSermonTitleSlideId?cues.filter(cue=>hwpServiceRowPermitsSlide(row,cue.slide.id)):cues;
+ if(row?.hwpSermonTitleSlideId)return cues.filter(cue=>hwpServiceRowPermitsSlide(row,cue.slide.id));
+ if(row&&(row.hwpScheduleSync==="sermon-title"||presentation?.hwpSermonTitleServiceId)&&cues.some(cue=>cue.slide.hwpSermonTitleData))return cues.filter(cue=>!hwpIsSermonTitleTemplateSlide(cue.slide));
+ return cues;
 }
 function hwpSermonRows(service){
  const rows=service?.items||[],headers=new Map(rows.filter(row=>row.header&&hwpPermanentServiceName(row)==="Sermon").map(row=>[row.id,hwpServiceZone(row)]));
@@ -4402,8 +4445,8 @@ function hwpSharedLiveCue(state){
 function hwpApplySharedLiveCue(state,cue){
  if(!cue)return state;
  if(!cue.slideId)return {...state,live:{...state.live,presentationId:null,slideId:null,cueIndex:null,hwpScheduleId:null,hwpServiceItemId:null,lookupTarget:null,lookupPresentation:null,welcomeOn:false}};
- if(cue.lookupTarget){const service=hwpWorshipReceiverService(state,cue.hwpScheduleId),p=hwpLookupPresentation(state.doc,cue.lookupTarget,service);if(!p)return state;const item=Ce(p,{allGroups:true})[cue.cueIndex];if(!item||item.slide.id!==cue.slideId||item.slide.enabled===false)return state;return {...state,live:{...state.live,...cue,lookupPresentation:cue.lookupTarget.kind==="scripture"?p:null,logoOn:false,welcomeOn:false}}}
- const p=state.doc.presentations.find(row=>row.id===cue.presentationId),item=p&&Ce(p,{allGroups:true})[cue.cueIndex];if(!item||item.slide.id!==cue.slideId||item.slide.enabled===false)return state;
+ if(cue.lookupTarget){const service=hwpWorshipReceiverService(state,cue.hwpScheduleId),p=hwpLookupPresentation(state.doc,cue.lookupTarget,service);if(!p)return state;const item=Ce(p,{allGroups:true}).find(candidate=>candidate.index===cue.cueIndex);if(!item||item.slide.id!==cue.slideId||item.slide.enabled===false)return state;return {...state,live:{...state.live,...cue,lookupPresentation:cue.lookupTarget.kind==="scripture"?p:null,logoOn:false,welcomeOn:false}}}
+ const p=state.doc.presentations.find(row=>row.id===cue.presentationId),item=p&&Ce(p,{allGroups:true}).find(candidate=>candidate.index===cue.cueIndex);if(!item||item.slide.id!==cue.slideId||item.slide.enabled===false)return state;
  const service=cue.hwpScheduleId&&state.doc.playlists?.find(s=>s.hwpScheduleId===cue.hwpScheduleId);
  const rows=(service?.items||[]).filter(r=>r.presentationId===cue.presentationId);
  const row=rows.find(r=>r.id===cue.hwpServiceItemId);

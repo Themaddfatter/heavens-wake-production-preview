@@ -214,3 +214,44 @@ test('new settings right-click uses existing authorized actions and leaves nativ
  assert.ok(html.includes("[['Rename service',()=>rename(service)],['Delete service',()=>remove(service)]]"));
  assert.ok(html.includes('confirm({title:\'Delete service?\''));
 });
+
+test('production-shaped stale one-slide placeholder row cannot win over a real generated title in the current service',()=>{
+ const [theme]=ctx.hwpEnsureSermonTitleThemes([]);
+ const placeholder={id:'placeholder',enabled:true,objects:[
+  {id:'es',kind:'text',text:'Título del sermón — Español',x:420},
+  {id:'en',kind:'text',text:'Sermon Title — English',x:110},
+  {id:'speaker',kind:'text',text:'Speaker Name',x:720}
+ ]};
+ const authored={id:'custom',enabled:true,objects:[{id:'name',kind:'text',text:'A custom welcome'}]};
+ const service={id:'sun-en',hwpScheduleId:'sun-en',items:[
+  {id:'sermon',header:'Sermon'},
+  {id:'legacy',groupHeaderId:'sermon',presentationId:'legacy',hwpScheduleSync:'sermon-title'},
+  {id:'scripture',groupHeaderId:'sermon',presentationId:'acts',hwpScheduleSync:'sermon'},
+  {id:'points',groupHeaderId:'sermon',presentationId:'points',hwpScheduleSync:'sermon'},
+  {id:'live-title',groupHeaderId:'sermon',presentationId:'published',hwpScheduleSync:'sermon-title'}
+ ]};
+ const data={hwpSermonTitle:'A real title',hwpSermonSourceLanguage:'en',hwpSermonTitleEn:'A real title',hwpSermonTitleEs:'Un título real',hwpSermonSpeaker:'Bro. Example'};
+ const generated={id:'generated',groupId:'generated-group',enabled:true,hwpSermonTitleData:data};
+ const legacy={id:'legacy',name:'Sermon Title',width:1920,height:1080,slides:[placeholder]};
+ const published={id:'published',hwpSermonTitleServiceId:'sun-en',hwpSermonTitleReused:true,width:1920,height:1080,customSlideOrder:true,groups:[],slides:[placeholder,authored,generated]};
+ const source={...legacy,id:'library-template'};
+ const doc={themes:[theme],settings:{screens:{},general:{sermonTitlePresentationId:source.id}},playlists:[service],presentations:[source,legacy,published]};
+ const next=ctx.hwpRefreshSermonTitles(doc);
+ const selected=ctx.hwpSermonTitleButtonTarget(next,service);
+ assert.equal(selected.serviceItemId,'live-title');assert.equal(selected.presentationId,'published');assert.equal(selected.slideId,'generated');assert.equal(selected.cueIndex,2);
+ const p=next.presentations.find(p=>p.id==='published');
+ assert.equal(p.groups[0].id,'generated-group');
+ assert.equal(p.slides[0],placeholder);assert.equal(p.slides[1],authored);
+ const title=p.slides[2];
+ const fields=Object.fromEntries(title.objects.map(o=>[o.binding,o]));
+ assert.equal(fields.hwpSermonTitleEn.text,'A real title');assert.equal(fields.hwpSermonTitleEn.x,110);
+ assert.equal(fields.hwpSermonTitleEs.text,'Un título real');assert.equal(fields.hwpSermonTitleEs.x,420);
+ assert.equal(fields.hwpSermonSpeaker.text,'Bro. Example');
+ const a=html.indexOf('function hwpServiceRowPermitsSlide('),b=html.indexOf('function hwpSermonRows(',a);
+ vm.runInContext(html.slice(a,b),ctx);
+ assert.deepEqual(Array.from(ctx.hwpServiceRowCues(p,service.items.at(-1)),c=>c.slide.id),['custom','generated']);
+ assert.deepEqual(Array.from(ctx.hwpServiceRowCues(p),c=>c.slide.id),['placeholder','custom','generated']);
+ assert.equal(ctx.hwpFindPublishedSermonTitle(next,{...service,items:service.items.slice(0,4)}),null);
+ assert.equal(ctx.hwpSermonTitleButtonTarget(next,{...service,items:service.items.slice(0,4)}).presentationId,source.id);
+ assert.ok(html.includes('if(serviceId&&!published&&!manual&&syncStatus!=="missing")'));
+});

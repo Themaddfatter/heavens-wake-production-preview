@@ -311,7 +311,7 @@ test('Explicit livestream song template retains full-canvas geometry and font si
 test('Shared HWP cue updates live output without changing local session or account settings',()=>{
  const start=html.indexOf('function hwpSharedLiveCue('),end=html.indexOf('// The cloud cue is shared',start);
  const {hwpSharedLiveCue,hwpApplySharedLiveCue}=new Function('Ce','Wt','hwpWorshipReceiverService','hwpLookupPresentation',html.slice(start,end)+';return {hwpSharedLiveCue,hwpApplySharedLiveCue}')(
-  p=>p.slides.map(slide=>({slide})),(state,pid,index)=>({...state,session:{activePresentationId:pid},live:{...state.live,presentationId:pid,slideId:state.doc.presentations.find(p=>p.id===pid).slides[index].id,cueIndex:index}}),()=>null,()=>null
+  p=>p.slides.map((slide,index)=>({slide,index})),(state,pid,index)=>({...state,session:{activePresentationId:pid},live:{...state.live,presentationId:pid,slideId:state.doc.presentations.find(p=>p.id===pid).slides[index].id,cueIndex:index}}),()=>null,()=>null
  );
  const session={activePresentationId:'local-editor',selectedSlideIds:['local-slide'],playlistId:'local-service',editorTextOutput:'stage'};
  const doc={presentations:[{id:'song',slides:[{id:'verse',enabled:true},{id:'chorus',enabled:true}]}],settings:{appearance:{accent:'#123456'}}};
