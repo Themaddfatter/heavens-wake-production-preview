@@ -4763,7 +4763,7 @@ function Gi(e){if(window.vesperShell?.openDisplay){window.vesperShell.openDispla
  (0,M.jsx)(Ji,{kind:`labels`,items:t.doc.labels})
 ]}),i===`Tags`&&(0,M.jsx)(Ji,{kind:`tags`,items:t.doc.tags}),i===`Reset`&&(0,M.jsx)(`button`,{className:`btn danger`,onClick:()=>{r({title:`Reset to the sample library?`,body:`Presentations and settings return to the sample service.`,ok:`Reset`,danger:!0}).then(e=>{e&&n({type:`restore-demo`,history:`push`})})},children:`Reset sample library`})]})]})]})})}let hwpCloudBootPromise=null;
 async function hwpCloudBoot(){
- if(!hwpCloudBootPromise)hwpCloudBootPromise=Promise.all([import('./sync-staging/hwp-auth.mjs?v=bundled-config-v1'),import('./sync-staging/hwp-sync-client.mjs?v=mobile-preview-v1'),import('./sync-staging/hwp-sync-controller.mjs?v=hwp-media-deletion-safety-v1'),import('./sync-staging/hwp-firebase-media-remote.mjs?v=mobile-preview-v1'),import('./sync-staging/hwp-local-media-sync.mjs')]).then(async([a,b,c,d,e])=>{
+ if(!hwpCloudBootPromise)hwpCloudBootPromise=Promise.all([import('./sync-staging/hwp-auth.mjs?v=stay-signed-in-v1'),import('./sync-staging/hwp-sync-client.mjs?v=mobile-preview-v1'),import('./sync-staging/hwp-sync-controller.mjs?v=hwp-media-deletion-safety-v1'),import('./sync-staging/hwp-firebase-media-remote.mjs?v=mobile-preview-v1'),import('./sync-staging/hwp-local-media-sync.mjs')]).then(async([a,b,c,d,e])=>{
   const auth=await a.createHwpAuth({loadConfig:a.loadHwpConfig,loadSdk:a.loadHwpFirebaseSdk,recovery:new URLSearchParams(location.search).get('authRecovery')==='1'});
   const remote=d.createHwpFirebaseMediaRemote({storage:auth.firebaseStorage,auth:auth.firebaseAuth,sdk:auth.storageSdk});
   const local=e.createHwpLocalMediaSync({listRemote:remote.listRemote,download:remote.download});
@@ -6220,6 +6220,7 @@ function HwpAccessGate({mode}){
  const [system,setSystem]=(0,l.useState)(null);
  const [user,setUser]=(0,l.useState)(null);
  const [phase,setPhase]=(0,l.useState)('checking');
+ const [staySignedIn,setStaySignedIn]=(0,l.useState)(false);
  const [email,setEmail]=(0,l.useState)('');
  const [password,setPassword]=(0,l.useState)('');
  const [showPassword,setShowPassword]=(0,l.useState)(false);
@@ -6277,7 +6278,7 @@ function HwpAccessGate({mode}){
   event.preventDefault();
   if(!system||busy)return;
   setBusy(true);setError('');setNotice('');
-  try{await system.auth.signIn(email,password);setPassword('')}
+  try{await system.auth.signIn(email,password,staySignedIn);setPassword('')}
   catch(err){setError('Could not sign in. '+(err?.code?'('+err.code+') ':'')+'Check your Ministry Connect credentials or connection.')}
   finally{setBusy(false)}
  }
@@ -6315,6 +6316,7 @@ function HwpAccessGate({mode}){
     M.jsx('input',{id:'hwp-email',autoComplete:'email',type:'email',name:'email',placeholder:say('Enter your email','Escriba su correo'),value:email,onChange:e=>setEmail(e.target.value),required:true}),
     M.jsxs('label',{className:'hw-login-label hw-password-label',htmlFor:'hwp-password',children:[loginIcon('lock'),say('Password','Contraseña')]}),
     M.jsxs('div',{className:'hw-password-wrap',children:[M.jsx('input',{id:'hwp-password',autoComplete:'current-password',type:showPassword?'text':'password',name:'password',placeholder:say('Enter your password','Escriba su contraseña'),value:password,onChange:e=>setPassword(e.target.value),required:true}),M.jsx('button',{type:'button',className:'hw-password-eye',onClick:()=>setShowPassword(x=>!x),'aria-label':showPassword?'Hide password':'Show password',children:loginIcon(showPassword?'eye-off':'eye',18)})]}),
+    M.jsxs('label',{style:{display:'flex',alignItems:'center',gap:8,fontSize:14,fontWeight:500,cursor:'pointer'},children:[M.jsx('input',{type:'checkbox',checked:staySignedIn,disabled:busy,onChange:e=>setStaySignedIn(e.target.checked),style:{width:16,height:16,minHeight:0,margin:0,flex:'0 0 auto',appearance:'auto',accentColor:'#ad7a25'}}),say('Stay signed in on this device','Mantener la sesión iniciada en este dispositivo')]}),
     error&&M.jsx('div',{className:'hw-login-notice danger',role:'alert',children:error}),notice&&M.jsx('div',{className:'hw-login-notice ok',role:'status',children:notice}),
     M.jsx('button',{type:'submit',className:'hw-login-submit',disabled:busy||!system,children:busy?say('Signing in…','Iniciando sesión…'):say('Sign in','Iniciar sesión')})]}),
    M.jsx('button',{type:'button',className:'hw-login-reset',onClick:resetPassword,disabled:busy||!system,children:say('Reset password','Restablecer contraseña')}),M.jsx(HwpLegalLinks,{language:lang,placement:'login'})]})}),

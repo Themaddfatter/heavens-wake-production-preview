@@ -31,7 +31,6 @@ export async function initializeHwpSignIn(sdk,config,{recovery=false}={}){
   auth=sdk.initializeAuth(app,{persistence});
  }else{
   auth=sdk.getAuth(app);
-  if(!recovery)await configureHwpPersistence(auth,sdk);
  }
  if(typeof auth.authStateReady==='function')await auth.authStateReady();
  return {app,auth};
@@ -51,7 +50,10 @@ export async function createHwpAuth({loadConfig,loadSdk,recovery=false}) {
   watchWorshipSignal(serviceId,onChange,onError){let alive=true,stop=()=>{};import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js').then(fs=>{if(alive)stop=fs.onSnapshot(fs.doc(fs.getFirestore(app),'sionProductionLive','hwp-worship-signal:'+serviceId),onChange,onError)}).catch(err=>{if(alive)onError(err)});return()=>{alive=false;stop()}},
   // The signal contains only a workspace revision, never presentation contents.
   watchWorkspaceSignal(onChange,onError){let alive=true,stop=()=>{};import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js').then(fs=>{if(alive)stop=fs.onSnapshot(fs.doc(fs.getFirestore(app),'sionProductionLive','hwp-workspace-signal'),{includeMetadataChanges:true},snap=>{if(alive&&!snap.metadata.fromCache)onChange(snap.exists()?snap.data()?.revision:null)},err=>{if(alive)onError(err)})}).catch(err=>{if(alive)onError(err)});return()=>{alive=false;stop()}},
-  async signIn(email,password){return sdk.signInWithEmailAndPassword(auth,email.trim(),password)},
+  async signIn(email,password,staySignedIn=false){
+   await configureHwpPersistence(auth,sdk,staySignedIn);
+   return sdk.signInWithEmailAndPassword(auth,email.trim(),password);
+  },
   async signOut(){return sdk.signOut(auth)},
   async resetPassword(email){return sdk.sendPasswordResetEmail(auth,String(email||'').trim())},
   async workspace(data){return readActions.has(data?.action)?readHwpCallable({call:workspace,user:auth.currentUser,data}):(await workspace(data)).data},
@@ -60,8 +62,8 @@ export async function createHwpAuth({loadConfig,loadSdk,recovery=false}) {
   async syncWorshipLibrary(){return (await songLibrary({action:'syncHwpLibrary'})).data}
  };
 }
-export async function configureHwpPersistence(auth,sdk){
- const choices=[sdk.browserLocalPersistence,sdk.browserSessionPersistence,sdk.inMemoryPersistence].filter(Boolean);
+export async function configureHwpPersistence(auth,sdk,staySignedIn){
+ const choices=(staySignedIn?[sdk.browserLocalPersistence]:[sdk.browserSessionPersistence,sdk.inMemoryPersistence]).filter(Boolean);
  let failure;
  for(const choice of choices){
   try{await sdk.setPersistence(auth,choice);return}
