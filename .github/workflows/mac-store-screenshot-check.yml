@@ -20,6 +20,29 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          export HWP_PUBLIC_ASSETS="$RUNNER_TEMP/hwp-public-assets"
+          mkdir -p "$HWP_PUBLIC_ASSETS"
+          node <<'FETCH'
+          const fs=require('node:fs/promises'),path=require('node:path');
+          const base='https://production.sioncdo.com/';
+          async function fetchBytes(url) {
+            const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(15000)});
+            if(!response.ok)throw Error('Public asset HTTP '+response.status+' for '+new URL(url).pathname);
+            return Buffer.from(await response.arrayBuffer());
+          }
+          (async()=>{
+            const root=process.env.HWP_PUBLIC_ASSETS, html=await fetchBytes(base);
+            await fs.writeFile(path.join(root,'index.html'),html);
+            const assets=new Set([...html.toString().matchAll(/<(?:script|link)\b[^>]*?(?:src|href)="(\.\/[^"]+)"/g)].map(match=>match[1]));
+            await Promise.all([...assets].map(async asset=>{
+              const url=new URL(asset,base);
+              if(url.origin!==new URL(base).origin||!/^\/(?:[\w.-]+\/)*[\w.-]+$/.test(url.pathname)||url.pathname.includes('..'))throw Error('Unexpected asset path');
+              const out=path.join(root,url.pathname);
+              await fs.mkdir(path.dirname(out),{recursive:true});
+              await fs.writeFile(out,await fetchBytes(url.href));
+            }));
+          })().catch(error=>{console.error(error);process.exitCode=1});
+          FETCH
           cd desktop/mac
           npm install --ignore-scripts --no-audit --no-fund
           (cd node_modules/electron && node install.js)
@@ -32,7 +55,8 @@ jobs:
           const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
           const {setTimeout: delay}=require('node:timers/promises');
           const root=path.resolve(__dirname,'../..'), output=process.env.HW_CAPTURES;
-          const file=fs.readFileSync(path.join(root,'index.html'),'utf8');
+          const publicAssets=process.env.HWP_PUBLIC_ASSETS;
+          const file=fs.readFileSync(path.join(publicAssets,'index.html'),'utf8');
           const entry='children:(0,M.jsx)(HwpAccessGate,{mode:$i})';
           const cloud='async function hwpCloudBoot(){';
           if(file.split(entry).length!==2||file.split(cloud).length!==2)throw Error('Public source layout changed');
@@ -47,7 +71,7 @@ jobs:
             res.setHeader('Content-Security-Policy',"default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; object-src 'none'; frame-ancestors 'none'");
             if(name==='/'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(fixture);}
             if(!/^\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+$/.test(name)||name.includes('..')||!mime[path.extname(name)]){res.writeHead(404);return res.end();}
-            const target=path.join(root,name);
+            const current=path.join(publicAssets,name), target=fs.existsSync(current)?current:path.join(root,name);
             if(!fs.existsSync(target)||!fs.statSync(target).isFile()){res.writeHead(404);return res.end();}
             res.setHeader('Content-Type',mime[path.extname(name)]);fs.createReadStream(target).pipe(res);
           });
