@@ -45,7 +45,8 @@ jobs:
           MAC_CERT: ${{ secrets.HWP_MAC_CSC_LINK != '' && secrets.HWP_MAC_CSC_KEY_PASSWORD != '' && secrets.HWP_MAC_APPLE_ID != '' && secrets.HWP_MAC_APPLE_APP_SPECIFIC_PASSWORD != '' && secrets.HWP_MAC_APPLE_TEAM_ID != '' }}
           WIN_CERT: ${{ secrets.DESKTOP_WIN_CSC_LINK != '' && secrets.DESKTOP_WIN_CSC_KEY_PASSWORD != '' && secrets.DESKTOP_WIN_PUBLISHER_NAME != '' }}
         shell: bash
-        run: echo "Private release configuration present: macOS=$MAC_CERT Windows=$WIN_CERT" >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo "Release signing configured: macOS=$MAC_CERT Windows=$WIN_CERT" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Check desktop source
         working-directory: ${{ matrix.app.path }}
         shell: bash
