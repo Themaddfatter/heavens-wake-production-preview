@@ -22,7 +22,7 @@ async function run() {
   const short=product.toUpperCase();
   const config=structuredClone(pkg.build);
   config.appId='com.sioncdo.'+product+(mode==='check'?'.storecheck':'');
-  config.productName=productName;
+  config.productName=mac?short:productName;
   config.directories.output='dist-store';
   config.publish=null;
   config.extraMetadata={storeManaged:true};
