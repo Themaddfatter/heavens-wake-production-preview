@@ -1,0 +1,85 @@
+name: HWP and HWS store packages
+on:
+  push:
+    branches: [desktop-hwp-hws-release]
+    paths: ['desktop/**', '.github/workflows/hw-stores.yml']
+permissions:
+  contents: read
+concurrency:
+  group: hw-stores-${{ github.event.head_commit.message == 'Build store submission packages' && 'submission' || 'check' }}
+  cancel-in-progress: false
+env:
+  BUILD_MODE: ${{ github.event.head_commit.message == 'Build store submission packages' && 'submission' || 'check' }}
+  APP_VERSION: 1.1.${{ github.run_number }}
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        app:
+          - { id: hwp, cwd: desktop/mac, key: HWP }
+          - { id: hws, cwd: desktop/hws-mac, key: HWS }
+        platform:
+          - { id: mac, runner: macos-15 }
+          - { id: win, runner: windows-latest }
+    runs-on: ${{ matrix.platform.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check app source and entitlements
+        shell: bash
+        working-directory: ${{ matrix.app.cwd }}
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund
+          npm run check
+          npm version "$APP_VERSION" --no-git-tag-version --allow-same-version
+          if [[ "$RUNNER_OS" == macOS ]]; then plutil -lint ../store/*.plist; fi
+      - name: Test package layout without store credentials
+        if: env.BUILD_MODE == 'check'
+        run: node desktop/store/build.cjs ${{ matrix.app.id }} check ${{ env.APP_VERSION }}
+      - name: Prepare Apple App Store package
+        if: env.BUILD_MODE == 'submission' && matrix.platform.id == 'mac'
+        shell: bash
+        env:
+          CERT_P12: ${{ secrets.MAS_CERTIFICATES_P12 }}
+          CERT_PASSWORD: ${{ secrets.MAS_CERTIFICATES_PASSWORD }}
+          PROFILE_DATA: ${{ secrets[format('{0}_MAS_PROFILE', matrix.app.key)] }}
+        run: |
+          set -euo pipefail
+          [[ -n "$CERT_P12" && -n "$CERT_PASSWORD" && -n "$PROFILE_DATA" ]] || { echo 'Missing Apple Distribution, installer signing, or app provisioning configuration'; exit 1; }
+          keychain="$RUNNER_TEMP/store.keychain-db"
+          password="$(openssl rand -hex 24)"
+          profile="$RUNNER_TEMP/app.provisionprofile"
+          certificate="$RUNNER_TEMP/store.p12"
+          umask 077
+          trap 'security delete-keychain "$keychain" >/dev/null 2>&1 || true; rm -f "$profile" "$certificate"' EXIT
+          printf '%s' "$CERT_P12" | base64 -D > "$certificate"
+          printf '%s' "$PROFILE_DATA" | base64 -D > "$profile"
+          security create-keychain -p "$password" "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security import "$certificate" -k "$keychain" -P "$CERT_PASSWORD" -T /usr/bin/codesign -T /usr/bin/productbuild
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain"
+          security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.keychain-db"
+          MAS_PROFILE_PATH="$profile" node desktop/store/build.cjs ${{ matrix.app.id }} submission "$APP_VERSION"
+      - name: Prepare Partner Center package
+        if: env.BUILD_MODE == 'submission' && matrix.platform.id == 'win'
+        env:
+          MS_PACKAGE_IDENTITY: ${{ vars[format('{0}_MS_PACKAGE_IDENTITY', matrix.app.key)] }}
+          MS_PACKAGE_PUBLISHER: ${{ vars[format('{0}_MS_PACKAGE_PUBLISHER', matrix.app.key)] }}
+          MS_PUBLISHER_DISPLAY_NAME: ${{ vars[format('{0}_MS_PUBLISHER_DISPLAY_NAME', matrix.app.key)] }}
+        run: node desktop/store/build.cjs ${{ matrix.app.id }} submission ${{ env.APP_VERSION }}
+      - uses: actions/upload-artifact@v4
+        if: env.BUILD_MODE == 'submission'
+        with:
+          name: ${{ matrix.app.id }}-${{ matrix.platform.id }}-store-submission
+          path: |
+            ${{ matrix.app.cwd }}/dist-store/**/*.pkg
+            ${{ matrix.app.cwd }}/dist-store/*.appx
+          if-no-files-found: error

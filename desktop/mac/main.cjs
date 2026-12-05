@@ -2,7 +2,8 @@
 const { app, BrowserWindow, Menu, dialog, shell, session } = require('electron');
 const path = require('node:path');
 const { createDisplayManager } = require('./display-manager.cjs');
-const { autoUpdater } = require('electron-updater');
+const storeManaged = Boolean(require('./package.json').storeManaged || process.mas || process.windowsStore);
+const autoUpdater = storeManaged ? null : require('electron-updater').autoUpdater;
 const { hwpPreview = false } = require('./package.json');
 const HOME = 'https://production.sioncdo.com/';
 const ORIGIN = new URL(HOME).origin;
@@ -66,7 +67,7 @@ async function checkUpdates(manual = false) {
   } finally { checking = false; }
 }
 function configureUpdater() {
-  if (!app.isPackaged || hwpPreview) return;
+  if (storeManaged || !app.isPackaged || hwpPreview) return;
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.allowPrerelease = false;
@@ -84,7 +85,7 @@ function configureUpdater() {
 }
 function createMenu() {
   const menu = Menu.buildFromTemplate([
-    {label:"HWP",submenu:[{role:'about'},{id:'update',label:'Check for Updates…',click:()=>void checkUpdates(true)},{type:'separator'},{role:'hide'},{role:'hideOthers'},{role:'unhide'},{type:'separator'},{role:'quit'}]},
+    {label:"HWP",submenu:[{role:'about'},...(!storeManaged ? [{id:'update',label:'Check for Updates…',click:()=>void checkUpdates(true)}] : []),{type:'separator'},{role:'hide'},{role:'hideOthers'},{role:'unhide'},{type:'separator'},{role:'quit'}]},
     {role:'editMenu'},
     {label:'View',submenu:[{label:'Reload HWP…',accelerator:'CmdOrCtrl+R',click:confirmReload},{role:'resetZoom'},{role:'zoomIn'},{role:'zoomOut'},{role:'togglefullscreen'}]},
     {role:'windowMenu'}

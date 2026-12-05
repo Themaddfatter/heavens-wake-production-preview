@@ -1,6 +1,7 @@
 'use strict';
 const {app,BrowserWindow,Menu,dialog,shell,session}=require('electron');
-const {autoUpdater}=require('electron-updater');
+const storeManaged=Boolean(require('./package.json').storeManaged||process.mas||process.windowsStore);
+const autoUpdater=storeManaged?null:require('electron-updater').autoUpdater;
 const {HOME,isHws,external,permission}=require('./policy.cjs');
 const {hwsPreview=false}=require('./package.json');
 const prefs={nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,webviewTag:false,allowRunningInsecureContent:false};
@@ -74,7 +75,7 @@ async function check(manual=false){
  catch(e){console.error(e);if(manual)await dialog.showMessageBox({type:'warning',message:'Unable to check for updates. HWS can continue running.'})}finally{checking=false}
 }
 function updater(){
- if(!app.isPackaged||hwsPreview||smoke)return;
+ if(storeManaged||!app.isPackaged||hwsPreview||smoke)return;
  autoUpdater.autoDownload=true;autoUpdater.autoInstallOnAppQuit=true;autoUpdater.allowDowngrade=false;autoUpdater.allowPrerelease=false;
  autoUpdater.on('error',e=>{console.error('HWS updater:',e);if(!downloaded&&updateMenu)updateMenu.label='Check for Updates…'});
  autoUpdater.on('update-available',()=>{if(updateMenu)updateMenu.label='Downloading HWS Update…'});
@@ -83,7 +84,7 @@ function updater(){
  void check();timer=setInterval(()=>void check(),300000);timer.unref();
 }
 function menu(){
- const m=Menu.buildFromTemplate([{label:'HWS',submenu:[{role:'about'},{id:'update',label:'Check for Updates…',click:()=>void check(true)},{type:'separator'},{role:'hide'},{role:'hideOthers'},{role:'unhide'},{type:'separator'},{role:'quit'}]},{role:'editMenu'},{label:'View',submenu:[{label:'Reload HWS…',accelerator:'CmdOrCtrl+R',click:()=>void confirmReload()},{role:'resetZoom'},{role:'zoomIn'},{role:'zoomOut'},{role:'togglefullscreen'}]},{role:'windowMenu'}]);
+ const m=Menu.buildFromTemplate([{label:'HWS',submenu:[{role:'about'},...(!storeManaged?[{id:'update',label:'Check for Updates…',click:()=>void check(true)}]:[]),{type:'separator'},{role:'hide'},{role:'hideOthers'},{role:'unhide'},{type:'separator'},{role:'quit'}]},{role:'editMenu'},{label:'View',submenu:[{label:'Reload HWS…',accelerator:'CmdOrCtrl+R',click:()=>void confirmReload()},{role:'resetZoom'},{role:'zoomIn'},{role:'zoomOut'},{role:'togglefullscreen'}]},{role:'windowMenu'}]);
  Menu.setApplicationMenu(m);updateMenu=m.getMenuItemById('update');
 }
 if(!app.requestSingleInstanceLock())app.quit();
