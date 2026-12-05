@@ -8,7 +8,7 @@ permissions:
 jobs:
   capture:
     runs-on: macos-15
-    timeout-minutes: 12
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
         with:
@@ -16,78 +16,92 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Install Electron and run native public-screen captures
+      - name: Capture the actual Electron Presenter with its bundled sample library
         shell: bash
         run: |
           set -euo pipefail
-          for workspace in desktop/mac desktop/hws-mac; do
-            npm install --prefix "$workspace" --ignore-scripts --no-audit --no-fund
-            (cd "$workspace/node_modules/electron" && node install.js)
-            npm --prefix "$workspace" pkg set storeManaged=true --json
-          done
-          mkdir -p "$RUNNER_TEMP/hw-captures"
-          export HW_CAPTURES="$RUNNER_TEMP/hw-captures"
-          for target in hwp hws; do
-            workspace=desktop/mac
-            if [[ "$target" == hws ]]; then workspace=desktop/hws-mac; fi
-            export HW_PRODUCT="$target"
-            cat > "$workspace/capture.cjs" <<'JS'
-          const {app,BrowserWindow}=require('electron');
-          const fs=require('node:fs'),path=require('node:path');
+          cd desktop/mac
+          npm install --ignore-scripts --no-audit --no-fund
+          (cd node_modules/electron && node install.js)
+          npm pkg set storeManaged=true --json
+          export HW_CAPTURES="$RUNNER_TEMP/hwp-native-capture"
+          mkdir -p "$HW_CAPTURES"
+          cat > capture.cjs <<'JS'
+          'use strict';
+          const {app,BrowserWindow,session}=require('electron');
+          const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
           const {setTimeout: delay}=require('node:timers/promises');
-          const product=process.env.HW_PRODUCT, output=process.env.HW_CAPTURES;
-          const urls={hwp:'https://production.sioncdo.com/',hws:'https://sermon.sioncdo.com/'};
-          app.setPath('userData',fs.mkdtempSync(path.join(process.env.RUNNER_TEMP,product+'-screen-')));
+          const root=path.resolve(__dirname,'../..'), output=process.env.HW_CAPTURES;
+          const file=fs.readFileSync(path.join(root,'index.html'),'utf8');
+          const entry='children:(0,M.jsx)(HwpAccessGate,{mode:$i})';
+          const cloud='async function hwpCloudBoot(){';
+          if(file.split(entry).length!==2||file.split(cloud).length!==2)throw Error('Public source layout changed');
+          // Render the unchanged Presenter and built-in public-domain example library in
+          // a localhost-only fixture. Never authenticate to, read, or write the live workspace.
+          const fixture=file.replace(entry,'children:(0,M.jsx)(P,{children:(0,M.jsx)(Zi,{})})')
+            .replace(cloud,cloud+'return new Promise(()=>{});')
+            .replace('<head>','<head><script>localStorage.setItem("hwp-appearance","light");document.documentElement.dataset.hwpAppearance="light"</script>');
+          const mime={'.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2','.webmanifest':'application/manifest+json'};
+          const server=http.createServer((req,res)=>{
+            const name=new URL(req.url,'http://127.0.0.1').pathname;
+            res.setHeader('Content-Security-Policy',"default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; object-src 'none'; frame-ancestors 'none'");
+            if(name==='/'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(fixture);}
+            if(!/^\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+$/.test(name)||name.includes('..')||!mime[path.extname(name)]){res.writeHead(404);return res.end();}
+            const target=path.join(root,name);
+            if(!fs.existsSync(target)||!fs.statSync(target).isFile()){res.writeHead(404);return res.end();}
+            res.setHeader('Content-Type',mime[path.extname(name)]);fs.createReadStream(target).pipe(res);
+          });
+          app.setPath('userData',fs.mkdtempSync(path.join(process.env.RUNNER_TEMP,'hwp-demo-profile-')));
+          const listening=new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+          app.whenReady().then(()=>{
+            session.defaultSession.webRequest.onBeforeRequest((request,callback)=>{
+              const addr=server.address(), allowed=addr?'http://127.0.0.1:'+addr.port:null;
+              callback({cancel:!allowed||!(request.url===allowed||request.url.startsWith(allowed+'/')||request.url.startsWith('data:')||request.url.startsWith('blob:'+allowed+'/'))});
+            });
+          });
           require('./main.cjs');
-          async function ready(window,match){
-            const until=Date.now()+30000;
-            while(Date.now()<until){
-              try{
-                const body=await window.webContents.executeJavaScript('document.body.innerText');
-                if(match.test(body) && body.trim().length>95) return;
-              }catch{}
+          async function ready(wc,pattern){
+            for(let i=0;i<80;i++){
+              try{if(pattern.test(await wc.executeJavaScript('document.body.innerText')))return;}catch{}
               await delay(300);
             }
-            throw Error('Expected public app screen did not load');
+            throw Error('Expected sample view not rendered');
           }
-          async function capture(window,name){
-            const wc=window.webContents;
-            const debuggerSession=wc.debugger;
-            debuggerSession.attach('1.3');
-            await debuggerSession.sendCommand('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
-            await wc.executeJavaScript('document.fonts.ready.then(()=>true)');
-            await delay(600);
-            const dimensions=await wc.executeJavaScript('[innerWidth, innerHeight]');
-            if(dimensions[0]!==1440||dimensions[1]!==900)throw Error('Unexpected view size '+dimensions);
-            const shot=await debuggerSession.sendCommand('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:true,clip:{x:0,y:0,width:1440,height:900,scale:1}});
-            debuggerSession.detach();
+          async function save(wc,name){
+            await Promise.race([wc.executeJavaScript('document.fonts.ready.then(()=>true)'),delay(2000)]);
+            await delay(500);
+            const shot=await wc.debugger.sendCommand('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:true,clip:{x:0,y:0,width:1440,height:900,scale:1}});
             const png=Buffer.from(shot.data,'base64');
-            if(png.length<15000||png.readUInt32BE(16)!==1440||png.readUInt32BE(20)!==900)throw Error('Missing 1440x900 capture');
+            if(png.length<18000||png.readUInt32BE(16)!==1440||png.readUInt32BE(20)!==900)throw Error('Missing 1440×900 capture');
             fs.writeFileSync(path.join(output,name+'.png'),png);
             console.log(name+' captured');
           }
           app.whenReady().then(async()=>{
-            await delay(500);
-            const window=BrowserWindow.getAllWindows().at(-1);
-            if(!window)throw Error('Native app did not create a window');
-            window.show();
-            await ready(window,/sign in|email/i);
-            if(!window.webContents.getURL().startsWith(urls[product]))throw Error('Unexpected app URL');
-            await capture(window,product+'-public-login-reference');
-            if(product==='hws'){
-              await window.loadURL('https://sermon.sioncdo.com/demo.html');
-              await ready(window,/sermon|scripture/i);
-              await capture(window,'hws-public-demo-review-candidate');
-            }
+            await listening;
+            const origin='http://127.0.0.1:'+server.address().port;
+            const w=BrowserWindow.getAllWindows()[0];
+            if(!w)throw Error('HWP did not create its native window');
+            const wc=w.webContents;
+            wc.debugger.attach('1.3');
+            await wc.debugger.sendCommand('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
+            await w.loadURL(origin+'/');
+            w.show();
+            await ready(wc,/Sunday Gathering[\s\S]*Amazing Grace|Amazing Grace[\s\S]*Sunday Gathering/);
+            await save(wc,'HWP-Mac-Presenter');
+            const switched=await wc.executeJavaScript("(()=>{const b=Array.from(document.querySelectorAll('button')).find(el=>el.textContent.trim()==='Bible');if(!b)return false;b.click();return true})()");
+            if(switched){await ready(wc,/John 1|Genesis/);await save(wc,'HWP-Mac-Scripture');}
+            wc.debugger.detach();
+            server.close();
             app.exit(0);
           }).catch(error=>{console.error(error);app.exit(1)});
+          setTimeout(()=>{console.error('Capture timed out');app.exit(1)},65000).unref();
           JS
-            "$workspace/node_modules/.bin/electron" "$workspace/capture.cjs"
-          done
+          node --check capture.cjs
+          node_modules/.bin/electron capture.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: mac-public-screenshot-candidates
-          path: ${{ runner.temp }}/hw-captures/*.png
+          name: hwp-native-mac-screenshots
+          path: ${{ runner.temp }}/hwp-native-capture/*.png
           if-no-files-found: error
           retention-days: 3
