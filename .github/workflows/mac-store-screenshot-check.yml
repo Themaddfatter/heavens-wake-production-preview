@@ -1,0 +1,88 @@
+name: Mac screenshot verification
+on:
+  push:
+    branches: [mac-store-screenshot-check]
+    paths: ['.github/workflows/mac-store-screenshot-check.yml']
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install Electron and run native public-screen captures
+        shell: bash
+        run: |
+          set -euo pipefail
+          for workspace in desktop/mac desktop/hws-mac; do
+            npm install --prefix "$workspace" --ignore-scripts --no-audit --no-fund
+            (cd "$workspace/node_modules/electron" && node install.js)
+            npm --prefix "$workspace" pkg set storeManaged=true --json
+          done
+          mkdir -p "$RUNNER_TEMP/hw-captures"
+          export HW_CAPTURES="$RUNNER_TEMP/hw-captures"
+          for target in hwp hws; do
+            workspace=desktop/mac
+            if [[ "$target" == hws ]]; then workspace=desktop/hws-mac; fi
+            export HW_PRODUCT="$target"
+            cat > "$workspace/capture.cjs" <<'JS'
+          const {app,BrowserWindow}=require('electron');
+          const fs=require('node:fs'),path=require('node:path');
+          const {setTimeout: delay}=require('node:timers/promises');
+          const product=process.env.HW_PRODUCT, output=process.env.HW_CAPTURES;
+          const urls={hwp:'https://production.sioncdo.com/',hws:'https://sermon.sioncdo.com/'};
+          app.setPath('userData',fs.mkdtempSync(path.join(process.env.RUNNER_TEMP,product+'-screen-')));
+          require('./main.cjs');
+          async function ready(window,match){
+            const until=Date.now()+30000;
+            while(Date.now()<until){
+              try{
+                const body=await window.webContents.executeJavaScript('document.body.innerText');
+                if(match.test(body) && body.trim().length>95) return;
+              }catch{}
+              await delay(300);
+            }
+            throw Error('Expected public app screen did not load');
+          }
+          async function capture(window,name){
+            window.setContentSize(1440,900);
+            await window.webContents.executeJavaScript('document.fonts.ready.then(()=>true)');
+            await delay(500);
+            let image=await window.webContents.capturePage();
+            const size=image.getSize(1);
+            if(image.isEmpty()||size.width<1280||size.height<720) throw Error('Missing usable capture '+JSON.stringify(size));
+            const outputImage=image.resize({width:1440,height:900,quality:'best'});
+            fs.writeFileSync(path.join(output,name+'.png'),outputImage.toPNG({scaleFactor:1}));
+            console.log(name+' captured');
+          }
+          app.whenReady().then(async()=>{
+            await delay(500);
+            const window=BrowserWindow.getAllWindows().at(-1);
+            if(!window)throw Error('Native app did not create a window');
+            window.show();
+            await ready(window,/sign in|email/i);
+            if(!window.webContents.getURL().startsWith(urls[product]))throw Error('Unexpected app URL');
+            await capture(window,product+'-public-login-reference');
+            if(product==='hws'){
+              await window.loadURL('https://sermon.sioncdo.com/demo.html');
+              await ready(window,/sermon|scripture/i);
+              await capture(window,'hws-public-demo-review-candidate');
+            }
+            app.exit(0);
+          }).catch(error=>{console.error(error);app.exit(1)});
+          JS
+            "$workspace/node_modules/.bin/electron" "$workspace/capture.cjs"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-public-screenshot-candidates
+          path: ${{ runner.temp }}/hw-captures/*.png
+          if-no-files-found: error
+          retention-days: 3
