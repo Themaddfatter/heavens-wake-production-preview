@@ -36,7 +36,16 @@ async function run() {
   fs.writeFileSync(icon,png);
   let targets;
   if (mac) {
-    config.mac={...config.mac,icon, identity:check?null:undefined,notarize:false,hardenedRuntime:false};
+    const iconset=path.join(path.dirname(icon),'StoreIcon.iconset');
+    fs.mkdirSync(iconset,{recursive:true});
+    for (const base of [16,32,128,256,512]) for (const scale of [1,2]) {
+      const pixels=String(base*scale);
+      const name='icon_'+base+'x'+base+(scale===2?'@2x':'')+'.png';
+      execFileSync('sips',['-z',pixels,pixels,'-s','format','png',icon,'--out',path.join(iconset,name)],{stdio:'ignore'});
+    }
+    const macIcon=path.join(path.dirname(icon),'StoreIcon.icns');
+    execFileSync('iconutil',['-c','icns',iconset,'-o',macIcon]);
+    config.mac={...config.mac,icon:macIcon, identity:check?null:undefined,notarize:false,hardenedRuntime:false};
     config.mas={
       provisioningProfile:check?undefined:required('MAS_PROFILE_PATH'),
       entitlements:path.join(__dirname,product+'.entitlements.plist'),
