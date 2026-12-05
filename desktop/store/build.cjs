@@ -9,10 +9,11 @@ const required = name => {
 };
 async function run() {
   const [product, mode, version] = process.argv.slice(2);
-  if (!['hwp','hws'].includes(product) || !['check','submission'].includes(mode) || !/^1\.1\.\d+$/.test(version)) throw Error('Expected app, mode and 1.1.RUN');
+  if (!['hwp','hws'].includes(product) || !['check','asset','submission'].includes(mode) || !/^1\.1\.\d+$/.test(version)) throw Error('Expected app, mode and 1.1.RUN');
   const mac = process.platform==='darwin';
   if (!mac && process.platform!=='win32') throw Error('Build on native macOS or Windows');
-  const check = mode==='check';
+  const check = mode!=='submission';
+  const asset = mode==='asset';
   const root=path.join(__dirname,'..',product==='hwp'?'mac':'hws-mac');
   const pkg=require(path.join(root,'package.json'));
   if (pkg.version!==version) throw Error('Set package.json version before building');
@@ -20,7 +21,7 @@ async function run() {
   const productName=product==='hwp'?"Heaven's Wake Production":"Heaven's Wake Sermon";
   const short=product.toUpperCase();
   const config=structuredClone(pkg.build);
-  config.appId='com.sioncdo.'+product+(check?'.storecheck':'');
+  config.appId='com.sioncdo.'+product+(mode==='check'?'.storecheck':'');
   config.productName=productName;
   config.directories.output='dist-store';
   config.publish=null;
@@ -66,6 +67,7 @@ async function run() {
     const app=names.find(n=>n.endsWith('.app')&&!n.includes('/Contents/')&&!n.includes('-temp/'));
     if (!app) throw Error('Mac store app bundle missing');
     if (fs.existsSync(path.join(output,app,'Contents/Resources/app-update.yml'))) throw Error('Store app must not contain a direct updater URL');
+    if (asset) execFileSync('ditto',['-c','-k','--sequesterRsrc','--keepParent',path.join(output,app),path.join(output,short+'-for-local-signing.zip')],{stdio:'inherit'});
     if (!check) {
       const packageName=names.find(n=>n.endsWith('.pkg'));
       if (!packageName) throw Error('Mac App Store submission installer missing');

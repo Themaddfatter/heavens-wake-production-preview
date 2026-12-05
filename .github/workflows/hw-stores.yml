@@ -42,7 +42,14 @@ jobs:
           if [[ "$RUNNER_OS" == macOS ]]; then plutil -lint ../store/*.plist; fi
       - name: Test package layout without store credentials
         if: env.BUILD_MODE == 'check'
-        run: node desktop/store/build.cjs ${{ matrix.app.id }} check ${{ env.APP_VERSION }}
+        run: node desktop/store/build.cjs ${{ matrix.app.id }} ${{ matrix.platform.id == 'mac' && 'asset' || 'check' }} ${{ env.APP_VERSION }}
+      - uses: actions/upload-artifact@v4
+        if: env.BUILD_MODE == 'check' && matrix.platform.id == 'mac'
+        with:
+          name: ${{ matrix.app.id }}-unsigned-mas-local-signing
+          path: ${{ matrix.app.cwd }}/dist-store/*-for-local-signing.zip
+          if-no-files-found: error
+          retention-days: 3
       - name: Prepare Apple App Store package
         if: env.BUILD_MODE == 'submission' && matrix.platform.id == 'mac'
         shell: bash
