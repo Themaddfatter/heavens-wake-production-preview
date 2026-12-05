@@ -1,0 +1,130 @@
+name: HWP and HWS desktop installers
+on:
+  push:
+    branches: [desktop-hwp-hws-release]
+    paths: ['desktop/**', '.github/workflows/hw-desktop.yml']
+  workflow_dispatch:
+    inputs:
+      channel:
+        type: choice
+        options: [preview, pilot, stable]
+        default: preview
+        description: "Stable only after testing two signed pilot releases on both operating systems"
+permissions:
+  contents: read
+concurrency:
+  group: hw-desktop-${{ inputs.channel || 'preview' }}
+  cancel-in-progress: false
+env:
+  RELEASE_CHANNEL: ${{ inputs.channel || 'preview' }}
+  RELEASE_VERSION: 1.0.${{ github.run_number }}
+jobs:
+  build:
+    if: github.ref == 'refs/heads/desktop-hwp-hws-release'
+    strategy:
+      fail-fast: false
+      matrix:
+        app:
+          - { id: hwp, path: desktop/mac }
+          - { id: hws, path: desktop/hws-mac }
+        platform:
+          - { id: mac, runner: macos-15 }
+          - { id: win, runner: windows-latest }
+    runs-on: ${{ matrix.platform.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check desktop source
+        working-directory: ${{ matrix.app.path }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund
+          npm run check
+          npm version "$RELEASE_VERSION" --no-git-tag-version --allow-same-version
+      - name: Package preview
+        if: env.RELEASE_CHANNEL == 'preview'
+        run: node desktop/build-release.cjs ${{ matrix.app.id }} preview ${{ env.RELEASE_VERSION }}
+      - name: Package Developer ID release
+        if: env.RELEASE_CHANNEL != 'preview' && matrix.platform.id == 'mac'
+        env:
+          CSC_LINK: ${{ secrets.HWP_MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.HWP_MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.HWP_MAC_APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.HWP_MAC_APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.HWP_MAC_APPLE_TEAM_ID }}
+        run: node desktop/build-release.cjs ${{ matrix.app.id }} ${{ env.RELEASE_CHANNEL }} ${{ env.RELEASE_VERSION }}
+      - name: Verify disk image
+        if: matrix.platform.id == 'mac'
+        shell: bash
+        run: hdiutil verify ${{ matrix.app.path }}/dist-desktop/*.dmg
+      - name: Package and verify Authenticode release
+        if: env.RELEASE_CHANNEL != 'preview' && matrix.platform.id == 'win'
+        env:
+          WIN_CSC_LINK: ${{ secrets.DESKTOP_WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.DESKTOP_WIN_CSC_KEY_PASSWORD }}
+          WIN_PUBLISHER_NAME: ${{ secrets.DESKTOP_WIN_PUBLISHER_NAME }}
+        shell: pwsh
+        run: |
+          node desktop/build-release.cjs ${{ matrix.app.id }} ${{ env.RELEASE_CHANNEL }} ${{ env.RELEASE_VERSION }}
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $files = Get-ChildItem '${{ matrix.app.path }}/dist-desktop' -Filter '*.exe' -File
+          if ($files.Count -ne 1) { throw 'Expected one installer' }
+          $signature = Get-AuthenticodeSignature -FilePath $files[0].FullName
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.GetNameInfo('SimpleName', $false) -ne $env:WIN_PUBLISHER_NAME) { throw 'Invalid installer signature or publisher' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.app.id }}-${{ matrix.platform.id }}-${{ env.RELEASE_CHANNEL }}
+          path: |
+            ${{ matrix.app.path }}/dist-desktop/*.dmg
+            ${{ matrix.app.path }}/dist-desktop/*.zip
+            ${{ matrix.app.path }}/dist-desktop/*.exe
+            ${{ matrix.app.path }}/dist-desktop/*.blockmap
+            ${{ matrix.app.path }}/dist-desktop/latest*.yml
+          if-no-files-found: error
+          retention-days: 14
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.channel != 'preview'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+      - name: Publish update channel only after all four builds succeed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for product in hwp hws; do
+            for system in mac win; do
+              folder="release/$product-$system-$RELEASE_CHANNEL"
+              if [[ $system == mac ]]; then
+                metadata="$folder/latest-mac.yml"
+                installers=("$folder"/*.dmg "$folder"/*.zip)
+                [[ ${#installers[@]} == 2 ]]
+              else
+                metadata="$folder/latest.yml"
+                installers=("$folder"/*.exe)
+                [[ ${#installers[@]} == 1 ]]
+              fi
+              [[ -s "$metadata" ]]
+              grep -Fxq "version: $RELEASE_VERSION" "$metadata"
+              tag="$product-$system-$RELEASE_CHANNEL"
+              if ! gh release view "$tag" >/dev/null 2>&1; then
+                gh release create "$tag" --target "$GITHUB_SHA" --title "$product $system $RELEASE_CHANNEL desktop updates" --latest=false
+              fi
+              gh release upload "$tag" "${installers[@]}" "$folder"/*.blockmap --clobber
+              gh release upload "$tag" "$metadata" --clobber
+            done
+          done

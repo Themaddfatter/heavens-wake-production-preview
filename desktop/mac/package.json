@@ -2,8 +2,8 @@
   "name": "heavens-wake-production-desktop",
   "version": "0.1.3",
   "private": true,
-  "description": "Heaven's Wake Production for macOS",
-  "author": "Zion House of Prayer",
+  "description": "Heaven's Wake Production for macOS and Windows",
+  "author": "Sion House of Prayer",
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
