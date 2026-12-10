@@ -191,8 +191,8 @@ test('HWP login loads fresh white canvas and pearl card stylesheet',async()=>{
 test('mobile branding matches HWW without a frame or cached old sizing',()=>{
  const source=readFileSync(new URL('../hwp-mobile-companion.css',import.meta.url),'utf8');
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
- assert.match(source,/\.hwp-mobile-header>img\{display:block;width:112px;height:56px;[^}]*background:transparent;border:0;border-radius:0/);
- assert.match(source,/@media\(max-width:620px\), \(pointer:coarse\) and \(max-width:950px\) and \(max-height:550px\)\{\s*\.hwp-mobile-header>img\{width:88px;height:44px\}/);
+ assert.match(source,/\.hwp-mobile-header>img\{display:block;width:144px;height:56px;[^}]*background:transparent;border:0;border-radius:0/);
+ assert.match(source,/@media\(max-width:620px\), \(pointer:coarse\) and \(max-width:950px\) and \(max-height:550px\)\{\s*\.hwp-mobile-header>img\{width:clamp\(100px,32vw,132px\);height:44px\}/);
  assert.match(source,/@media\(max-width:374px\)\{[^]*?\.hwp-mobile-header>\.hwp-mobile-modes\{grid-column:1\/-1;grid-row:2/);
  assert.match(html,/href="\.\/hwp-mobile-companion\.css\?v=13-native-top-edge"/);
 });
