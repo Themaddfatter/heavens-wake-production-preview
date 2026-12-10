@@ -15,6 +15,7 @@ on:
       - hwp.webmanifest
       - scripts/hwp-branding.py
       - 'hwp-*-white.png'
+      - hwp-favicon-48.png
       - hwp-logo.png
       - hwp-font-catalog.json
       - hwp-bibles/**
@@ -46,7 +47,7 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Generate official opaque white HWP icons
+      - name: Verify transparent favicon and white home-screen icons
         run: |
           python -m pip install --quiet Pillow
           python scripts/hwp-branding.py
@@ -186,8 +187,8 @@ jobs:
               && cmp -s hwp-update-notice.css "$RUNNER_TEMP/hwp-update-notice.css" \
               && curl -fsSL --max-time 20 -H "Cache-Control: no-cache" "$domain/hwp.webmanifest?hwp_release=$GITHUB_SHA" -o "$RUNNER_TEMP/hwp.webmanifest" \
               && cmp -s hwp.webmanifest "$RUNNER_TEMP/hwp.webmanifest" \
-              && curl -fsSL --max-time 20 -H "Cache-Control: no-cache" "$domain/hwp-favicon-48-white.png?hwp_release=$GITHUB_SHA" -o "$RUNNER_TEMP/hwp-favicon-48-white.png" \
-              && cmp -s hwp-favicon-48-white.png "$RUNNER_TEMP/hwp-favicon-48-white.png" \
+              && curl -fsSL --max-time 20 -H "Cache-Control: no-cache" "$domain/hwp-favicon-48.png?hwp_release=$GITHUB_SHA" -o "$RUNNER_TEMP/hwp-favicon-48.png" \
+              && cmp -s hwp-favicon-48.png "$RUNNER_TEMP/hwp-favicon-48.png" \
               && curl -fsSL --max-time 20 -H "Cache-Control: no-cache" "$domain/hwp-touch-180-white.png?hwp_release=$GITHUB_SHA" -o "$RUNNER_TEMP/hwp-touch-180-white.png" \
               && cmp -s hwp-touch-180-white.png "$RUNNER_TEMP/hwp-touch-180-white.png" \
               && curl -fsSL --max-time 20 -H "Cache-Control: no-cache" "$domain/hwp-icon-192-white.png?hwp_release=$GITHUB_SHA" -o "$RUNNER_TEMP/hwp-icon-192-white.png" \

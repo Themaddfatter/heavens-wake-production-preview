@@ -1,4 +1,4 @@
-"""Build opaque white square icons from the approved Production logo with its lettering."""
+"""Build browser and home-screen icons from the approved Production logo with its lettering."""
 from PIL import Image, ImageChops, ImageStat
 from pathlib import Path
 from io import BytesIO
@@ -43,3 +43,19 @@ for name, size, fraction in [
     else:
         path.write_bytes(data)
     print('Validated ' + name, flush=True)
+
+# Browser tabs use the same artwork without the home-screen background.
+logo = art.copy()
+logo.thumbnail((45,45), Image.Resampling.LANCZOS)
+favicon = Image.new('RGBA',(48,48),(0,0,0,0))
+favicon.alpha_composite(logo,((48-logo.width)//2,(48-logo.height)//2))
+path = root / 'hwp-favicon-48.png'
+if path.exists():
+    existing = Image.open(path)
+    assert existing.size == (48,48) and existing.mode == 'RGBA'
+    assert existing.getpixel((0,0))[3] == 0
+    assert existing.getchannel('A').getextrema() == (0,255)
+    assert max(ImageStat.Stat(ImageChops.difference(existing.getchannel('A'),favicon.getchannel('A'))).mean) < 1.5
+else:
+    favicon.save(path,optimize=True)
+print('Validated transparent hwp-favicon-48.png',flush=True)
