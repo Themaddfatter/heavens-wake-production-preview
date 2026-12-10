@@ -6211,6 +6211,10 @@ function HwpMobileCompanionGate({signOut}){
 function HwpLegalLinks({language,placement='settings'}={}){
  let lang=language;try{lang=lang||localStorage.getItem('sion-lang')}catch{}
  const spanish=lang==='es',fragment=spanish?'#es':'';
+ if(placement==='login')return M.jsxs('nav',{'aria-label':spanish?'Ayuda y privacidad':'Help and privacy',children:[
+  M.jsx('a',{href:'./support.html'+fragment,children:spanish?'Soporte':'Support'}),
+  M.jsx('a',{href:'./privacy.html'+fragment,children:spanish?'Política de privacidad':'Privacy policy'})
+ ]});
  return M.jsxs('div',{role:'navigation',className:'hwp-legal-links hwp-legal-links--'+placement,'aria-label':spanish?'Privacidad y soporte':'Privacy and support',children:[
   M.jsx('a',{href:'./privacy.html'+fragment,target:'_blank',rel:'noopener noreferrer',children:spanish?'Política de privacidad':'Privacy Policy'}),
   M.jsx('a',{href:'./support.html'+fragment,target:'_blank',rel:'noopener noreferrer',children:spanish?'Soporte':'Support'})
