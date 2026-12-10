@@ -173,3 +173,12 @@ html:has(.hw-unified-login) :is(#hwp-native-top,#hws-native-top,#hww-native-top)
 .hw-unified-login .hw-login-reset:hover{background:color-mix(in srgb,var(--hw-login-product) 7%,white);border-color:var(--hw-login-product)}
 .hw-unified-login .hw-bottom-waves path:nth-child(2){stroke:var(--hw-login-product);opacity:.22}
 .hw-unified-login{--hw-login-product:#163d68;--hw-login-product-bright:#245d91}
+
+/* Same compact language control on every sign-in screen. */
+.hw-unified-login .hw-login-language{
+ flex:0 0 44px;display:inline-grid;place-items:center;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;
+ border:1px solid #b0bdd0;border-radius:11px;background:#fff;color:#183150;
+ font:700 14px/1 Outfit,'DM Sans',system-ui,sans-serif;letter-spacing:.03em;
+}
+.hw-unified-login .hw-login-language:hover{background:#edf3f8;border-color:#6e859f}
+.hw-unified-login .hw-login-language:focus-visible{outline:2px solid #34577d;outline-offset:2px}
