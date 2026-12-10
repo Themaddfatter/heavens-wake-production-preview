@@ -140,3 +140,33 @@ html:has(.hw-unified-login),body:has(.hw-unified-login){background:#fff!importan
 html:has(.hw-unified-login) :is(#hwp-native-top,#hws-native-top,#hww-native-top){background:#fff!important}
 
 .hw-unified-login .hw-auth-form > label:has(> input[type=checkbox]){margin-block-start:12px;min-height:24px}
+
+/* Shared pearl-gold sign-in system. Only the product link color is defined per app. */
+.hw-unified-login{color:#183150;line-height:normal;font-synthesis:none}
+.hw-unified-login[hidden],.hw-unified-login [hidden]{display:none!important}
+.hw-unified-login .hw-login-brand img{aspect-ratio:690/454;object-fit:contain}
+.hw-unified-login .hw-connection-status{display:none}
+.hw-unified-login .hw-login-content{max-width:none}
+.hw-unified-login .hw-connect-link{background:var(--hw-login-product);border-color:var(--hw-login-product);color:#fff;width:200px;height:44px;min-height:44px;line-height:1.2}
+.hw-unified-login .hw-connect-link:hover{background:var(--hw-login-product);border-color:var(--hw-login-product);filter:brightness(1.18);color:#fff}
+.hw-unified-login .hw-login-panel{border-color:#bea082}
+.hw-unified-login .hw-login-screen-reader-title{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.hw-unified-login .hw-login-label{line-height:1.25}
+.hw-unified-login .hw-login-label svg{width:17px;height:17px;color:#977454;fill:none;stroke:currentColor}
+.hw-unified-login input:focus{border-color:#a6815e;outline-color:#a6815e}
+.hw-unified-login .hw-password-eye{padding:0;min-height:0}
+.hw-unified-login .hw-password-eye svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
+.hw-unified-login .hw-auth-form > label:has(> input[type=checkbox]){display:flex;align-items:center;gap:8px;margin:14px 0 0!important;min-height:24px;font-size:14px;font-weight:500;cursor:pointer}
+.hw-unified-login .hw-auth-form input[type=checkbox]{width:16px;height:16px;min-height:0;padding:0;margin:0;flex:0 0 auto;appearance:auto;accent-color:#896647!important;box-shadow:none}
+.hw-unified-login .hw-login-submit{border-color:#bf9d77;background:linear-gradient(180deg,#fff6e9 0%,#edcfaa 48%,#c7a17a 100%);box-shadow:0 7px 14px #96714b30;font-family:Outfit,'DM Sans',system-ui,sans-serif}
+.hw-unified-login .hw-login-reset:hover{border-color:#bea082}
+.hw-unified-login .hw-login-panel > nav{display:flex!important;justify-content:center;align-items:center;gap:16px!important;flex-wrap:wrap;margin:12px 0 0!important;font-size:13px!important;line-height:1.35}
+.hw-unified-login .hw-login-panel > nav a{color:#6e5136!important;text-decoration:none}
+.hw-unified-login .hw-login-panel > nav a:hover{text-decoration:underline}
+.hw-unified-login :is(button,a):focus-visible{outline:2px solid #2f6396;outline-offset:2px}
+.hw-unified-login .hw-bottom-waves path:first-child{stroke:#b79572}
+@media(max-width:760px),(pointer:coarse) and (max-width:1366px){
+ .hw-unified-login .hw-password-eye{min-height:44px}
+}
+
+.hw-unified-login{--hw-login-product:#163d68}
