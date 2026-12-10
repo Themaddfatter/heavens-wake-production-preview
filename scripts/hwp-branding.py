@@ -1,5 +1,5 @@
 """Build opaque white square icons from the approved Production emblem."""
-from PIL import Image
+from PIL import Image, ImageChops, ImageStat
 from pathlib import Path
 from io import BytesIO
 
@@ -33,8 +33,13 @@ for name, size, fraction in [
         existing = Image.open(path)
         assert existing.size == (size, size) and existing.mode == 'RGB'
         assert existing.getpixel((0,0)) == (255,255,255)
-        # Compare pixels, not compressor-specific file bytes.
-        assert existing.tobytes() == decoded.tobytes(), 'Icon differs from official logo: ' + name
+        # Allow minor channel rounding differences between Pillow/libwebp builds.
+        difference = ImageChops.difference(existing, decoded)
+        assert max(ImageStat.Stat(difference).mean) < 1.5, 'Icon differs from official logo: ' + name
+        if 'maskable' in name:
+            assert all((x+.5-size/2)**2+(y+.5-size/2)**2 < (.4*size)**2
+                       for y in range(size) for x in range(size)
+                       if existing.getpixel((x,y)) != (255,255,255)), 'Logo exceeds the maskable safe circle'
     else:
         path.write_bytes(data)
     print('Validated ' + name, flush=True)
