@@ -1869,3 +1869,6 @@ html[data-hwp-appearance="light"] .hwp-expanded-color-picker{background:#fff;col
 /* Normal native color picker for presentation and slide context menus. */
 .menu .service-color-choice{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;cursor:pointer}
 .menu .service-color-choice input[type="color"]{width:32px;height:24px;flex:none;padding:2px;cursor:pointer}
+
+/* Error or recovery states use the same proportions as the modern sign-in. */
+.hwp-access-shell .hwp-access-header img{aspect-ratio:690/454}

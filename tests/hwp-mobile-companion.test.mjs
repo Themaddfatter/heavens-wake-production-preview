@@ -191,10 +191,10 @@ test('HWP login loads fresh white canvas and pearl card stylesheet',async()=>{
 test('mobile branding matches HWW without a frame or cached old sizing',()=>{
  const source=readFileSync(new URL('../hwp-mobile-companion.css',import.meta.url),'utf8');
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
- assert.match(source,/\.hwp-mobile-header>img\{display:block;width:144px;height:56px;[^}]*background:transparent;border:0;border-radius:0/);
- assert.match(source,/@media\(max-width:620px\), \(pointer:coarse\) and \(max-width:950px\) and \(max-height:550px\)\{\s*\.hwp-mobile-header>img\{width:clamp\(100px,32vw,132px\);height:44px\}/);
- assert.match(source,/@media\(max-width:374px\)\{[^]*?\.hwp-mobile-header>\.hwp-mobile-modes\{grid-column:1\/-1;grid-row:2/);
- assert.match(html,/href="\.\/hwp-mobile-companion\.css\?v=14-side-brand"/);
+ assert.match(source,/\.hwp-mobile-header>img\{display:block;width:186px;height:56px;[^}]*background:transparent;border:0;border-radius:0/);
+ assert.match(source,/@media\(max-width:760px\), \(hover:none\) and \(pointer:coarse\) and \(max-width:950px\) and \(max-height:550px\)\{\s*\.hwp-mobile-header>img\{width:clamp\(96px,31vw,146px\);height:44px\}/);
+ assert.match(source,/@media\(max-width:440px\)\{[^]*?\.hwp-mobile-header>\.hwp-mobile-modes\{grid-column:1\/-1;grid-row:2/);
+ assert.match(html,/href="\.\/hwp-mobile-companion\.css\?v=15-worship-logo-size"/);
 });
 
 test('mobile workspace uses one opaque safe-area and header surface',()=>{
@@ -209,5 +209,14 @@ test('installed iOS sees a full-width fixed header with room for the safe area',
  const source=readFileSync(new URL('../hwp-mobile-companion.css',import.meta.url),'utf8');
  assert.match(source,/\.hwp-mobile-header\{\s*position:fixed;top:0;left:0;right:0;width:100%;height:var\(--hwp-mobile-header-height\)/);
  assert.match(source,/--hwp-mobile-header-height:calc\(var\(--hwp-mobile-header-content-height\) \+ 17px \+ var\(--hwp-safe-top\)\);\s*padding-top:var\(--hwp-mobile-header-height\)/);
- assert.match(source,/@media\(max-width:374px\)\{\s*html\.hwp-mobile-edge \.hwp-mobile-companion\{--hwp-mobile-header-content-height:93px/);
+ assert.match(source,/@media\(max-width:440px\)\{\s*html\.hwp-mobile-edge \.hwp-mobile-companion\{--hwp-mobile-header-content-height:93px/);
+});
+
+test('Production checking and recovery do not render the retired sign-in artwork',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const gate=html.slice(html.indexOf('function HwpAccessGate'),html.indexOf('class HwpStartupBoundary'));
+ assert.match(gate,/phase==='signed-out'\|\|checkingSession/);
+ assert.match(gate,/Checking Ministry Connect access…/);
+ assert.match(gate,/hw-sign-in-logo-v1\.webp/);
+ assert.doesNotMatch(gate,/hwp-logo\.png|hwp-access-form/);
 });
