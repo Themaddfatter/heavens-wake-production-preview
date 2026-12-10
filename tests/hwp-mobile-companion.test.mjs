@@ -194,7 +194,7 @@ test('mobile branding matches HWW without a frame or cached old sizing',()=>{
  assert.match(source,/\.hwp-mobile-header>img\{display:block;width:144px;height:56px;[^}]*background:transparent;border:0;border-radius:0/);
  assert.match(source,/@media\(max-width:620px\), \(pointer:coarse\) and \(max-width:950px\) and \(max-height:550px\)\{\s*\.hwp-mobile-header>img\{width:clamp\(100px,32vw,132px\);height:44px\}/);
  assert.match(source,/@media\(max-width:374px\)\{[^]*?\.hwp-mobile-header>\.hwp-mobile-modes\{grid-column:1\/-1;grid-row:2/);
- assert.match(html,/href="\.\/hwp-mobile-companion\.css\?v=13-native-top-edge"/);
+ assert.match(html,/href="\.\/hwp-mobile-companion\.css\?v=14-side-brand"/);
 });
 
 test('mobile workspace uses one opaque safe-area and header surface',()=>{
