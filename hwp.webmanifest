@@ -9,19 +9,19 @@
   "theme_color": "#ffffff",
   "icons": [
     {
-      "src": "/hwp-icon-192-white.png",
+      "src": "/hwp-icon-192-white.png?v=logo-v3",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/hwp-icon-512-white.png",
+      "src": "/hwp-icon-512-white.png?v=logo-v3",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/hwp-maskable-512-white.png",
+      "src": "/hwp-maskable-512-white.png?v=logo-v3",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
