@@ -220,3 +220,11 @@ test('Production checking and recovery do not render the retired sign-in artwork
  assert.match(gate,/hw-sign-in-logo-v1\.webp/);
  assert.doesNotMatch(gate,/hwp-logo\.png|hwp-access-form/);
 });
+
+test('the Production desktop toolbar reserves the full Worship logo width',()=>{
+ const css=readFileSync(new URL('../hwp-access.css',import.meta.url),'utf8');
+ const sizes=css.match(/grid-template-columns:calc\(var\(--hwp-header-brand-width\) \+ 8px\) (?:38|42)px/g)||[];
+ assert.equal(sizes.length,2,'desktop and compact desktop need a real grid slot for the logo');
+ assert.match(css,/--hwp-header-brand-width:186px/);
+ assert.match(css,/padding-inline:4px;justify-content:flex-start/);
+});

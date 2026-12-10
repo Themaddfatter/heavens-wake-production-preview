@@ -1663,7 +1663,8 @@
    Empty workspace-specific slots remain reserved; overlays do not occupy tracks. */
 .app > .toolbar {
   display:grid;
-  grid-template-columns:100px 42px 74px 164px minmax(0,1fr) max-content minmax(0,1fr) 42px 42px 104px 44px 44px 44px;
+  --hwp-header-brand-width:186px;
+  grid-template-columns:calc(var(--hwp-header-brand-width) + 8px) 42px 74px 164px minmax(36px,1fr) max-content minmax(0,1fr) 42px 42px 104px 44px 44px 44px;
   grid-template-rows:minmax(0,1fr);
   column-gap:6px;
   row-gap:0;
@@ -1678,8 +1679,9 @@
   justify-self:center;
   flex:none;
 }
-.app > .toolbar > .brand {grid-column:1;width:100%;min-width:0;justify-content:center}
-.app > .toolbar > .brand img {max-width:100%!important}
+.app > .toolbar > .brand {grid-column:1;width:100%;min-width:0;padding-inline:4px;justify-content:flex-start}
+.app > .toolbar > .hwp-operator-brand > img.hwp-viewport-header-art {width:var(--hwp-header-brand-width);max-width:100%!important;height:auto;object-fit:contain}
+.app > .toolbar > :is(.hwp-sticky-button,.hwp-sticky-load-error) {grid-column:5;grid-row:1;align-self:center}
 .app > .toolbar > [aria-label="Search library"] {grid-column:2;width:42px;height:42px;padding:0;justify-content:center}
 .app > .toolbar > :is(.hwchat-cluster,span[aria-hidden="true"]) {grid-column:3;width:74px;min-width:74px;max-width:74px;justify-content:center}
 .app > .toolbar > .hwp-production-modes {grid-column:4;justify-self:start;margin:0!important}
@@ -1704,7 +1706,7 @@
 .app > .toolbar {overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
 @media(max-width:1080px) {
   .app > .toolbar {
-    grid-template-columns:84px 38px 74px 124px minmax(0,1fr) max-content minmax(0,1fr) 38px 38px 104px 40px 44px 44px;
+    grid-template-columns:calc(var(--hwp-header-brand-width) + 8px) 38px 74px 124px minmax(36px,1fr) max-content minmax(0,1fr) 38px 38px 104px 40px 44px 44px;
     column-gap:4px;padding-inline:6px;
   }
   .app > .toolbar > [aria-label="Search library"],
@@ -1715,6 +1717,9 @@
 }
 @media(max-width:940px) {
   .app > .toolbar {overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+}
+@media(max-width:760px), (hover:none) and (pointer:coarse) and (max-width:950px) and (max-height:550px){
+ .app > .toolbar{--hwp-header-brand-width:clamp(96px,31vw,146px)}
 }
 
 /* Mixer faders: hand cursor over the draggable cap, closed hand while dragging.
