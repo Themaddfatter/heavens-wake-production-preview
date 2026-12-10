@@ -1,10 +1,10 @@
-"""Build opaque white square icons from the approved Production emblem."""
+"""Build opaque white square icons from the approved Production logo with its lettering."""
 from PIL import Image, ImageChops, ImageStat
 from pathlib import Path
 from io import BytesIO
 
 root = Path(__file__).resolve().parent.parent
-art = Image.open(root / 'hwp-app-mark.webp').convert('RGBA')
+art = Image.open(root / 'hw-sign-in-logo-v1.webp').convert('RGBA')
 bounds = art.getbbox()
 if not bounds:
     raise ValueError('Empty HWP logo')
@@ -14,7 +14,7 @@ for name, size, fraction in [
     ('hwp-touch-180-white.png', 180, .90),
     ('hwp-icon-192-white.png', 192, .90),
     ('hwp-icon-512-white.png', 512, .90),
-    ('hwp-maskable-512-white.png', 512, .68),
+    ('hwp-maskable-512-white.png', 512, .64),
 ]:
     logo = art.copy()
     edge = round(size * fraction)
