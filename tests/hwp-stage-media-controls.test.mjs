@@ -619,13 +619,13 @@ test('Stage uses the same editor chrome and places layout controls in the normal
 
 test('HWP header keeps permanent slots across workspace and status changes',()=>{
  const fixed=css.slice(css.indexOf('/* Stable HWP header slots'));
- assert.ok(fixed.includes('grid-template-columns:100px 42px 74px 164px'));
+ assert.ok(fixed.includes('grid-template-columns:calc(var(--hwp-header-brand-width) + 8px) 42px 74px 164px'));
  for(const [selector,col] of [['.brand',1],['[aria-label="Search library"]',2],['.hwp-production-modes',4],['[aria-label="Audience screen"]',8],['[aria-label="Stage screen"]',9],['.hwp-cloud-indicator',10],['.hwp-fullscreen-toggle',11],['.hwp-template-icon',12],['.settings-gear',13]]) {
   assert.ok(fixed.includes(selector+' {grid-column:'+col),selector);
  }
  assert.ok(fixed.includes('grid-column:3;width:74px'));
  assert.ok(fixed.includes('grid-column:6;position:relative'));
- assert.ok(fixed.includes('minmax(0,1fr) max-content minmax(0,1fr)'));
+ assert.ok(fixed.includes('minmax(36px,1fr) max-content minmax(0,1fr)'));
  assert.ok(fixed.includes('display:inline-flex;flex-wrap:nowrap;align-items:center'));
  assert.ok(fixed.includes('flex:0 0 auto;width:max-content;min-width:max-content'));
  assert.ok(fixed.includes('white-space:nowrap;padding:6px 14px'));
