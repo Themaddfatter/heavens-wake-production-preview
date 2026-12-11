@@ -51,7 +51,7 @@ test('uses only the signed-in owner’s existing Firestore board and server time
 });
 test('desktop and companion headers expose the same operator-only render without touching screens',()=>{
  const html=source('index.html'), mobile=source('sync-staging/hwp-mobile-companion.mjs');
- assert.match(html,/hwp-sticky-notes\.css\?v=1/);
+ assert.match(html,/hwp-sticky-notes\.css\?v=[0-9]+/);
  assert.match(html,/M\.jsx\(HwpStickyHeader,\{\}\),\(0,M\.jsx\)\(HwpTeamMessages/);
  assert.match(html,/Chat:HwpTeamMessages,Sticky:HwpStickyHeader/);
  assert.match(mobile,/Sticky&&h\(Sticky,\{language\}\)/);
@@ -59,4 +59,11 @@ test('desktop and companion headers expose the same operator-only render without
  const js=source('sync-staging/hwp-sticky-notes.mjs');
  for(const label of ['New sticky note','Close all sticky notes','Sticky Note Color Default','Drag to move note','Notes','onContextMenu','onTouchStart'])
   assert.ok(js.includes(label),label);
+});
+
+
+test('sticky sync warning leaves foreground controls clickable',()=>{
+ const css=readFileSync(new URL('../hwp-sticky-notes.css',import.meta.url),'utf8');
+ assert.match(css,/\.zion-sticky-sync-warning\{position:fixed;right:12px;bottom:[^}]+pointer-events:none/);
+ assert.match(css,/body:has\(#root :is\(\.modal-back,\[aria-modal="true"\]\)\) \.zion-sticky-sync-warning\{visibility:hidden\}/);
 });

@@ -8,6 +8,13 @@ on:
       - index.html
       - hwp-style.css
       - hwp-access.css
+      - hwp-policy.css
+      - hw-unified-login.css
+      - hw-header-logo.webp
+      - hw-sign-in-logo-v1.webp
+      - hwp-sticky-notes.css
+      - privacy.html
+      - support.html
       - hwp-mobile-companion.css
       - hwp-update-notice.js
       - hwp-screen-system.js
@@ -83,131 +90,44 @@ jobs:
           console.log('Compiled '+checked+' inline JavaScript blocks');
           NODE
 
-      - name: Run Bible and local media regression tests
-        run: node --test tests/hwp-sermon-points.test.mjs tests/hwp-bilingual-scripture.test.mjs tests/hwp-metallic-colors.test.mjs tests/hwp-label-registry.test.mjs tests/hwp-selected-presentation-background.test.mjs tests/hwp-sermon-title-layouts.test.mjs tests/hwp-text-resize.test.mjs tests/hwp-grid-controls.test.mjs tests/hwp-screen-hotplug.test.mjs tests/hwp-native-screens.test.mjs tests/hwp-mobile-companion.test.mjs tests/hwp-sermon-control.test.mjs tests/hwp-mixer-cursor.test.mjs tests/hwp-service-medleys.test.mjs tests/hwp-bible-presentations.test.mjs tests/hwp-song-labels.test.mjs tests/hwp-stage-media-controls.test.mjs sync-staging/hwp-local-media-sync.test.mjs sync-staging/hwp-cloud-media.test.mjs sync-staging/hwp-recovery.test.mjs
+      - name: Run the complete HWP regression suite
+        run: node --test tests/*.test.mjs sync-staging/*.test.mjs
 
-      - name: Confirm live HWP Bible and service medley release
+      - name: Confirm the exact release is live on the HWP custom domain
         shell: bash
         run: |
           set -euo pipefail
           domain="https://production.sioncdo.com"
-          for attempt in $(seq 1 25); do
-            echo "Checking HWP production content $attempt/25"
-            if curl --fail --silent --show-error --location --max-time 20 -H "Cache-Control: no-cache" \
-                "$domain/?hwp_release=$GITHUB_SHA" -o "$RUNNER_TEMP/hwp-home.html" \
-              && curl --fail --silent --show-error --location --max-time 20 -H "Cache-Control: no-cache" \
-                "$domain/hwp-access.css?hwp_release=$GITHUB_SHA" -o "$RUNNER_TEMP/hwp-access.css" \
-              && curl --fail --silent --show-error --location --max-time 20 -H "Cache-Control: no-cache" \
-                "$domain/hwp-logo.png?hwp_release=$GITHUB_SHA" -o "$RUNNER_TEMP/hwp-logo.png" \
-              && grep -Fq 'name="hwp-sermon-title-layout-release" content="linked-library-presentation-v3-visible-bilingual"' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'function hwpApplyHeaderColorOverrides' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'function hwpManualSermonTitleTarget' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'name="hwp-sermon-points-release" content="ordered-bilingual-points-v2-library"' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'name="hwp-output-text-release" content="hwp-output-text-styles-v5"' "$RUNNER_TEMP/hwp-home.html" \
-              && curl --fail --silent --show-error --location --max-time 20 "$domain/hwp-font-catalog.json?hwp_release=$GITHUB_SHA" -o "$RUNNER_TEMP/hwp-font-catalog.json" \
-              && node -e 'const f=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")).fonts;if(f.length<1000||new Set(f.map(x=>x.family)).size!==f.length)process.exit(1);console.log("Live font families:",f.length)' "$RUNNER_TEMP/hwp-font-catalog.json" \
-              && grep -Fq 'metallic-colors-v1-polished-216-v2-context-v3-header-only-v4' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'background-image:var(--hwp-metallic-header)' "$RUNNER_TEMP/hwp-access.css" \
-              && grep -Fq 'hwp-registry-sermon-edits-v1' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'Selected presentation font color' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'color:var(--service-selected-font,#ffffff)' "$RUNNER_TEMP/hwp-access.css" \
-              && grep -Fq 'Selected presentation background' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'background:var(--service-selected-bg,#3c3022)' "$RUNNER_TEMP/hwp-access.css" \
-              && grep -Fq '+ Create Template' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'function hwpMediaFolderEdit' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'function hwpLibraryFolderEdit' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'function hwpLoadBibleFile' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'hwp-fixed-header-v1' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'function hwpSermonManifest' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'function HwpWorshipControlAgent' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'worshipControlAck' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'function hwpUnmergeServiceScriptures' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'function hwpRegisteredLabel' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'hwp-presentation-note-toggle' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'hwp-medley-join-target' "$RUNNER_TEMP/hwp-access.css" \
-              && grep -Fq 'function hwpMedleyDragDetach' "$RUNNER_TEMP/hwp-home.html" \
-              && ! grep -Fq 'Medley glow color' "$RUNNER_TEMP/hwp-home.html" \
-              && ! grep -Fq 'Medley glow intensity' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'medley-no-glow-v1' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'hwp-medley-detach-ready' "$RUNNER_TEMP/hwp-access.css" \
-              && grep -Fq '.hwp-medley-frame' "$RUNNER_TEMP/hwp-access.css" \
-              && grep -Fq 'hwpPresentationView' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'function HwpAccessGate' "$RUNNER_TEMP/hwp-home.html" \
-                            && grep -Fq 'name="hwp-bilingual-scripture-release" content="same-slide-v8-manual-dual-dispatch"' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'function HwpBibleInlineTranslationPicker' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'Number of Bible translations' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'function hwpBibleDisplaySlide' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq '.bible-side .hwp-bible-inline-versions' "$RUNNER_TEMP/hwp-access.css" \
-                            && grep -Fq 'function hwpServiceCreateMedley' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'hwpServiceMedleyTitle(item,presentation,pl?.items)' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'hwpServiceZone(item)' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'function hwpSongLabelGroups' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'async function saveSongLabel(input)' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'action:"saveSongLabel"' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq '.service-presentation.service-medley-child' "$RUNNER_TEMP/hwp-access.css" \
-              && grep -Fq '.all-service-presentation.service-medley-child > h3.all-pres-bar' "$RUNNER_TEMP/hwp-access.css" \
-              && grep -Fq 'function hwpBibleTranslationBadge' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'function hwpScriptureTranslationStart' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'hwp-scripture-translation-divider' "$RUNNER_TEMP/hwp-access.css" \
-              && grep -Fq 'deletedMediaIds:' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'engine.current.recoverMedia(remote.workspace,[currentDoc],remote.revision)' "$RUNNER_TEMP/hwp-home.html" \
-              && curl --fail --silent --show-error --location --max-time 20 -H "Cache-Control: no-cache" \
-                "$domain/sync-staging/sync-core.mjs?hwp_release=$GITHUB_SHA" -o "$RUNNER_TEMP/hwp-sync-core.mjs" \
-              && curl --fail --silent --show-error --location --max-time 20 -H "Cache-Control: no-cache" \
-                "$domain/sync-staging/hwp-firebase-media-remote.mjs?hwp_release=$GITHUB_SHA" -o "$RUNNER_TEMP/hwp-firebase-media-remote.mjs" \
-              && grep -Fq 'const deletedIds = new Set(' "$RUNNER_TEMP/hwp-sync-core.mjs" \
-              && grep -Fq 'user.emailVerified===false' "$RUNNER_TEMP/hwp-firebase-media-remote.mjs" \
-              && grep -Fq 'function HwpCloudIndicator' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'hwp-cloud-panel-backdrop' "$RUNNER_TEMP/hwp-access.css" \
-              && grep -Fq 'function HwpStageMessageComposer' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'function HwpStageFlash' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'function hwpStagePlain' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'case"hwp-prepare-background-labels"' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'Video Background' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'Photo Background' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'function hwpFastResolve' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'let hwpMediaClipboard' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'title:`SM OFF`' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'title:`SM ON`' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'function hwpOutputWithoutTranslationTag' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'function HwpServiceThemeSettings' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq 'function hwpApplyServiceThemeToPlaylist' "$RUNNER_TEMP/hwp-home.html" \
-              && grep -Fq '.preview.hwp-preview-redesign .program-frame' "$RUNNER_TEMP/hwp-access.css" \
-              && grep -Fq '.stage-layout .hwp-stage-flash' "$RUNNER_TEMP/hwp-access.css" \
-              && grep -Fq '.hwp-service-theme-editor .hwp-theme-header-row' "$RUNNER_TEMP/hwp-access.css" \
-              && curl --fail --silent --show-error --location --max-time 20 -H "Cache-Control: no-cache" "$domain/sync-staging/hwp-auth.mjs?hwp_release=$GITHUB_SHA" -o "$RUNNER_TEMP/hwp-auth.mjs" \
-              && cmp -s sync-staging/hwp-auth.mjs "$RUNNER_TEMP/hwp-auth.mjs" \
-              && curl -fsSL --max-time 20 -H "Cache-Control: no-cache" "$domain/sync-staging/hwp-mobile-companion.mjs?hwp_release=$GITHUB_SHA" -o "$RUNNER_TEMP/hwp-mobile-companion.mjs" \
-              && cmp -s sync-staging/hwp-mobile-companion.mjs "$RUNNER_TEMP/hwp-mobile-companion.mjs" \
-              && curl -fsSL --max-time 20 -H "Cache-Control: no-cache" "$domain/hwp-mobile-companion.css?hwp_release=$GITHUB_SHA" -o "$RUNNER_TEMP/hwp-mobile-companion.css" \
-              && cmp -s hwp-mobile-companion.css "$RUNNER_TEMP/hwp-mobile-companion.css" \
-              && curl -fsSL --max-time 20 -H "Cache-Control: no-cache" "$domain/hwp-update-notice.js?hwp_release=$GITHUB_SHA" -o "$RUNNER_TEMP/hwp-update-notice.js" \
-              && cmp -s hwp-update-notice.js "$RUNNER_TEMP/hwp-update-notice.js" \
-              && curl -fsSL --max-time 20 -H "Cache-Control: no-cache" "$domain/hwp-update-notice.css?hwp_release=$GITHUB_SHA" -o "$RUNNER_TEMP/hwp-update-notice.css" \
-              && cmp -s hwp-update-notice.css "$RUNNER_TEMP/hwp-update-notice.css" \
-              && curl -fsSL --max-time 20 -H "Cache-Control: no-cache" "$domain/hwp.webmanifest?hwp_release=$GITHUB_SHA" -o "$RUNNER_TEMP/hwp.webmanifest" \
-              && cmp -s hwp.webmanifest "$RUNNER_TEMP/hwp.webmanifest" \
-              && curl -fsSL --max-time 20 -H "Cache-Control: no-cache" "$domain/hwp-favicon-48.png?hwp_release=$GITHUB_SHA" -o "$RUNNER_TEMP/hwp-favicon-48.png" \
-              && cmp -s hwp-favicon-48.png "$RUNNER_TEMP/hwp-favicon-48.png" \
-              && curl -fsSL --max-time 20 -H "Cache-Control: no-cache" "$domain/hwp-touch-180-white.png?hwp_release=$GITHUB_SHA" -o "$RUNNER_TEMP/hwp-touch-180-white.png" \
-              && cmp -s hwp-touch-180-white.png "$RUNNER_TEMP/hwp-touch-180-white.png" \
-              && curl -fsSL --max-time 20 -H "Cache-Control: no-cache" "$domain/hwp-icon-192-white.png?hwp_release=$GITHUB_SHA" -o "$RUNNER_TEMP/hwp-icon-192-white.png" \
-              && cmp -s hwp-icon-192-white.png "$RUNNER_TEMP/hwp-icon-192-white.png" \
-              && curl -fsSL --max-time 20 -H "Cache-Control: no-cache" "$domain/hwp-icon-512-white.png?hwp_release=$GITHUB_SHA" -o "$RUNNER_TEMP/hwp-icon-512-white.png" \
-              && cmp -s hwp-icon-512-white.png "$RUNNER_TEMP/hwp-icon-512-white.png" \
-              && curl -fsSL --max-time 20 -H "Cache-Control: no-cache" "$domain/hwp-maskable-512-white.png?hwp_release=$GITHUB_SHA" -o "$RUNNER_TEMP/hwp-maskable-512-white.png" \
-              && cmp -s hwp-maskable-512-white.png "$RUNNER_TEMP/hwp-maskable-512-white.png" \
-              && grep -Fq 'hwp-grid-controls-v1' "$RUNNER_TEMP/hwp-home.html" \
-              && cmp -s index.html "$RUNNER_TEMP/hwp-home.html" \
-              && cmp -s hwp-access.css "$RUNNER_TEMP/hwp-access.css" \
-              && test -s "$RUNNER_TEMP/hwp-logo.png"; then
-                echo "Verified exact current HWP application and stylesheet are published to $domain"
-                exit 0
+          temp="$(mktemp -d)"
+          trap 'rm -rf "$temp"' EXIT
+          publish_assets=(
+            index.html hwp-style.css hwp-access.css hwp-mobile-companion.css
+            hwp-policy.css hwp-sticky-notes.css hw-unified-login.css
+            hwp-update-notice.js hwp-update-notice.css hwp-screen-system.js
+            hwp.webmanifest hwp-favicon-48.png hw-header-logo.webp hw-sign-in-logo-v1.webp hwp-logo.png
+            hwp-touch-180-white.png hwp-icon-192-white.png hwp-icon-512-white.png hwp-maskable-512-white.png
+            privacy.html support.html hwp-font-catalog.json
+            sync-staging/hwp-auth.mjs sync-staging/hwp-mobile-companion.mjs
+            sync-staging/sync-core.mjs sync-staging/hwp-firebase-media-remote.mjs
+          )
+          for attempt in $(seq 1 20); do
+            echo "Checking HWP production content $attempt/20"
+            if curl -fsSL --max-time 20 -H 'Cache-Control: no-cache' "$domain/?hwp_release=$GITHUB_SHA" -o "$temp/index" && cmp -s index.html "$temp/index"; then
+              break
             fi
-            if [ "$attempt" -lt 25 ]; then sleep 12; fi
+            if [ "$attempt" -eq 20 ]; then
+              echo "::error::The custom domain is not serving this exact HWP release."
+              exit 1
+            fi
+            sleep 10
           done
-          echo "::error::HWP custom domain is missing the current service medley and Bible release."
-          exit 1
+          for path in "${publish_assets[@]:1}"; do
+            if ! curl -fsSL --retry 2 --max-time 20 -H 'Cache-Control: no-cache' "$domain/$path?hwp_release=$GITHUB_SHA" -o "$temp/asset" || ! cmp -s "$path" "$temp/asset"; then
+              echo "::error::Live asset does not match this revision: $path"
+              exit 1
+            fi
+          done
+          echo "Verified the exact current HWP HTML and critical assets on $domain."
 
       - name: Verify native song creator theme is deployed
         shell: bash

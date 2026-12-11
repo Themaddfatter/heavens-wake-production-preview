@@ -791,3 +791,13 @@ test('text boxes default to zero internal margins and render configurable indepe
  assert.ok(!html.includes('padding:"0.35em 0.55em"'));
  assert.ok(html.includes('Text box margins'));assert.ok(html.includes('Reset margins'));
 });
+
+test('compact operator toolbar preserves its logo and keeps status inside its assigned grid slot',()=>{
+ const fixed=css.slice(css.indexOf('/* Stable HWP header slots'));
+ const compact=fixed.slice(fixed.indexOf('@media(max-width:1080px)'),fixed.indexOf('@media(max-width:760px), (hover:none)'));
+ assert.match(compact,/calc\(var\(--hwp-header-brand-width\) \+ 8px\)/);
+ assert.match(compact,/\.modes > button \{padding-inline:9px\}/);
+ assert.match(compact,/\.modes > button \{padding-inline:6px\}/);
+ assert.match(fixed,/\.hwp-cloud-indicator \{grid-column:10;width:100%;min-width:0;max-width:100%/);
+ assert.doesNotMatch(html,/className:"hwp-cloud-indicator",style:\{width:/);
+});

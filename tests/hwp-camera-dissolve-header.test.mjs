@@ -30,7 +30,7 @@ test('program camera layer identities survive switching between feeds and virtua
 });
 test('center header hover labels render in a fixed layer outside the scrolling toolbar',()=>{
  assert.ok(html.includes('document.body.append(tip)'));
- assert.ok(html.includes('.hwp-header-hover-tip{position:fixed;z-index:16000'));
- assert.ok(html.includes('.app > .toolbar > .modes > button[data-tip]::after'));
+ assert.match(html,/\.hwp-header-hover-tip\{position:fixed;z-index:\d+;pointer-events:none/);
+ assert.ok(html.includes('#root [data-tip]::after,#root [data-tip]::before{display:none!important'));
  assert.ok(html.includes("document.addEventListener('scroll',hide,true)"));
 });

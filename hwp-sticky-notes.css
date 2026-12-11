@@ -23,7 +23,7 @@
 @media(max-width:630px){.zion-sticky-layer .zion-sticky-note{width:min(240px,calc(100vw - 10px));height:205px}}
 
 /* Sync notices remain readable without blocking the note workspace. */
-.zion-sticky-sync-warning{position:fixed;right:12px;top:82px;max-width:min(340px,calc(100vw - 24px));padding:10px 14px;border-radius:8px;background:#fff5e7;color:#6b310c;border:1px solid #d7ab7b;pointer-events:auto;font-size:12px;z-index:10}
+.zion-sticky-sync-warning{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));max-width:min(340px,calc(100vw - 24px));padding:10px 14px;border-radius:8px;background:#fff5e7;color:#6b310c;border:1px solid #d7ab7b;pointer-events:none;font-size:12px;z-index:10}
 
 .hwp-sticky-button{flex:0 0 auto!important;touch-action:manipulation;-webkit-touch-callout:none;user-select:none}
 #root .hwp-sticky-button svg{width:19px!important;height:19px!important}
@@ -33,5 +33,8 @@
 .zion-sticky-layer button{cursor:pointer}
 .zion-sticky-layer .zion-sticky-settings header{position:static;min-height:0;height:auto;padding:0;background:none;color:inherit}
 .zion-sticky-layer .zion-sticky-note textarea{box-shadow:none}
-.zion-sticky-sync-warning button{margin-inline-start:8px}
+.zion-sticky-sync-warning button{margin-inline-start:8px;pointer-events:auto}
+/* A background sync warning must not cover controls in a foreground dialog. */
+body:has(#root :is(.modal-back,[aria-modal="true"])) .zion-sticky-sync-warning{visibility:hidden}
+body:has(#root :is(.modal-back,[aria-modal="true"])) .zion-sticky-sync-warning button{pointer-events:none}
 html:not([data-hwp-appearance=light]) .zion-sticky-settings{--card:#232b32;--ink:#f2f5fa;--line:#465364}

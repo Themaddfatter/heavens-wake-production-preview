@@ -21,7 +21,17 @@ test('HWP legal links work for login and desktop Settings in English or Spanish'
       assert.equal(link.props.rel,'noopener noreferrer');
     });
   };
-  assertLinks(ctx.HwpLegalLinks({language:'en',placement:'login'}),'',['Privacy Policy','Support']);
+  const english=ctx.HwpLegalLinks({language:'en',placement:'login'});
+  const spanish=ctx.HwpLegalLinks({language:'es',placement:'login'});
+  for(const [nav,anchor,titles] of [[english,'',['Support','Privacy policy']],[spanish,'#es',['Soporte','Política de privacidad']]]){
+    assert.equal(nav.type,'nav');
+    assert.ok(nav.props['aria-label']);
+    nav.props.children.forEach((link,i)=>{
+      assert.equal(link.type,'a');
+      assert.equal(link.props.children,titles[i]);
+      assert.equal(link.props.href,['./support.html','./privacy.html'][i]+anchor);
+    });
+  }
   assertLinks(ctx.HwpLegalLinks(), '#es',['Política de privacidad','Soporte']);
   assert.match(homepage,/hw-login-reset[^\n]+HwpLegalLinks,\{language:lang,placement:'login'\}/);
   assert.match(homepage,/i===`General`[^\n]+children:\[M\.jsx\(HwpLegalLinks,\{\}\)/);
@@ -31,7 +41,7 @@ test('mobile companion Settings includes both public links and honors its chosen
   const module=read('sync-staging/hwp-mobile-companion.mjs');
   assert.match(module,/settings&&h\('section',[\s\S]+hwp-legal-links--settings/);
   for(const file of ['privacy','support']) assert.ok(module.includes("'./"+file+".html'+(language==='es'?'#es':'')"));
-  assert.match(homepage,/hwp-mobile-companion\.mjs\?v=22-selected-deadline/);
+  assert.match(homepage,/hwp-mobile-companion\.mjs\?v=[a-z0-9-]+/);
 });
 test('both public pages have bilingual content and link to each other, home, and support email',()=>{
   for(const [page,other] of [['privacy','support'],['support','privacy']]){
