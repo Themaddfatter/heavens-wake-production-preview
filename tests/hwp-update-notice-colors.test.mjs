@@ -9,14 +9,13 @@ const brightness=hex=>hex.match(/../g).map(v=>parseInt(v,16)/255)
   .reduce((sum,v,i)=>sum+[.2126,.7152,.0722][i]*v,.05);
 
 test('Production refresh uses its branded button palette with readable contrast in both appearances',()=>{
-  const dark=css.match(/\\.hwp-update-notice\\{--hwp-refresh-fill:#([0-9a-f]{6});--hwp-refresh-ink:#([0-9a-f]{6})/i);
-  const light=css.match(/\\[data-hwp-appearance="light"\\] \\.hwp-update-notice\\{--hwp-refresh-fill:#([0-9a-f]{6});--hwp-refresh-ink:#([0-9a-f]{6}|fff)/i);
+  const dark=css.match(/\.hwp-update-notice\{--hwp-refresh-fill:#([0-9a-f]{6});--hwp-refresh-ink:#([0-9a-f]{6})/i);
+  const light=css.match(/\[data-hwp-appearance="light"\] \.hwp-update-notice\{--hwp-refresh-fill:#([0-9a-f]{6});--hwp-refresh-ink:#([0-9a-f]{6}|fff)/i);
   assert.ok(dark&&light);
-  for(const [,,ink] of [dark,light])assert.ok(ink);
   for(const [,fill,ink] of [dark,light]){
     const [a,b]=[brightness(fill),brightness(ink==='fff'?'ffffff':ink)];
     assert.ok(Math.max(a,b)/Math.min(a,b)>=4.5);
   }
-  assert.match(css,/button\\{[^}]*background:var\\(--hwp-refresh-fill\\);color:var\\(--hwp-refresh-ink\\)/);
-  assert.match(html,/href="\\.\\/hwp-update-notice\\.css\\?v=[^"\\s]+"/);
+  assert.match(css,/button\{[^}]*background:var\(--hwp-refresh-fill\);color:var\(--hwp-refresh-ink\)/);
+  assert.match(html,/href="\.\/hwp-update-notice\.css\?v=[^"\s]+"/);
 });
