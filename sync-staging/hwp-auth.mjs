@@ -44,12 +44,12 @@ export async function createHwpAuth({loadConfig,loadSdk,recovery=false}) {
  const workspace=sdk.httpsCallable(functions,'hwpWorkspace');
  const media=sdk.httpsCallable(functions,'hwpMedia');
  const songLibrary=sdk.httpsCallable(functions,'zionServiceSongs');
- function listenSignal(id,onChange,onError,onHealth){
+ function listenSignal(id,onChange,onError,onHealth,collection="sionProductionLive"){
   let alive=true,stop=()=>{},lastKey,health;
   function setHealth(ok){if(ok!==health){health=ok;onHealth?.(ok)}}
   import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js').then(fs=>{
    if(!alive)return;
-   stop=fs.onSnapshot(fs.doc(fs.getFirestore(app),'sionProductionLive',id),{includeMetadataChanges:true},snap=>{
+   stop=fs.onSnapshot(fs.doc(fs.getFirestore(app),collection,id),{includeMetadataChanges:true},snap=>{
     if(!alive)return;
     setHealth(!snap.metadata.fromCache);
     if(snap.metadata.fromCache)return;
@@ -64,6 +64,7 @@ export async function createHwpAuth({loadConfig,loadSdk,recovery=false}) {
  return {
   firebaseAuth:auth, firebaseStorage:storage, storageSdk:sdk,
   observe:callback=>sdk.onAuthStateChanged(auth,callback),
+  watchWorshipRefreshSignal(id,onChange,onError,onHealth){return listenSignal(id,onChange,onError,onHealth,'hwwRefreshSignals')},
   watchWorshipSignal(serviceId,onChange,onError,onHealth){return listenSignal('hwp-worship-signal:'+serviceId,onChange,onError,onHealth)},
   watchWorkspaceSignal(onChange,onError,onHealth){return listenSignal('hwp-workspace-signal',data=>onChange(data?.revision??null),onError,onHealth)},
   async signIn(email,password,staySignedIn=false){
