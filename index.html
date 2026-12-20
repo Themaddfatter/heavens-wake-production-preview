@@ -4763,7 +4763,7 @@ function Gi(e){if(window.vesperShell?.openDisplay){window.vesperShell.openDispla
  (0,M.jsx)(Ji,{kind:`labels`,items:t.doc.labels})
 ]}),i===`Tags`&&(0,M.jsx)(Ji,{kind:`tags`,items:t.doc.tags}),i===`Reset`&&(0,M.jsx)(`button`,{className:`btn danger`,onClick:()=>{r({title:`Reset to the sample library?`,body:`Presentations and settings return to the sample service.`,ok:`Reset`,danger:!0}).then(e=>{e&&n({type:`restore-demo`,history:`push`})})},children:`Reset sample library`})]})]})]})})}let hwpCloudBootPromise=null;
 async function hwpCloudBoot(){
- if(!hwpCloudBootPromise)hwpCloudBootPromise=Promise.all([import('./sync-staging/hwp-auth.mjs?v=stay-signed-in-v1'),import('./sync-staging/hwp-sync-client.mjs?v=mobile-preview-v1'),import('./sync-staging/hwp-sync-controller.mjs?v=hwp-media-deletion-safety-v1'),import('./sync-staging/hwp-firebase-media-remote.mjs?v=mobile-preview-v1'),import('./sync-staging/hwp-local-media-sync.mjs')]).then(async([a,b,c,d,e])=>{
+ if(!hwpCloudBootPromise)hwpCloudBootPromise=Promise.all([import('./sync-staging/hwp-auth.mjs?v=signal-health-v2'),import('./sync-staging/hwp-sync-client.mjs?v=mobile-preview-v1'),import('./sync-staging/hwp-sync-controller.mjs?v=hwp-media-deletion-safety-v1'),import('./sync-staging/hwp-firebase-media-remote.mjs?v=mobile-preview-v1'),import('./sync-staging/hwp-local-media-sync.mjs')]).then(async([a,b,c,d,e])=>{
   const auth=await a.createHwpAuth({loadConfig:a.loadHwpConfig,loadSdk:a.loadHwpFirebaseSdk,recovery:new URLSearchParams(location.search).get('authRecovery')==='1'});
   const remote=d.createHwpFirebaseMediaRemote({storage:auth.firebaseStorage,auth:auth.firebaseAuth,sdk:auth.storageSdk});
   const local=e.createHwpLocalMediaSync({listRemote:remote.listRemote,download:remote.download});
@@ -4880,22 +4880,80 @@ function hwpApplySharedLiveCue(state,cue){
 // The cloud cue is shared by all HWP accounts. Receiver leases only select a physical output executor.
 function HwpSharedLiveAgent({getLatest}){
  const {dispatch}=N(),latest=l.useRef(getLatest),send=l.useRef(dispatch);latest.current=getLatest;send.current=dispatch;
- l.useEffect(()=>{let stopped=false,auth=null,revision=0,source=w(),pending=null,writing=false,reading=false,stopAuth=()=>{},stopSignal=()=>{},interval=null,retry=null;
- const signedIn=()=>!!auth?.firebaseAuth.currentUser;
- async function read(){if(stopped||!signedIn()||reading||writing||pending)return;reading=true;try{const row=await auth.workspace({action:"live.get"});if(stopped||writing||pending||!row?.cue||row.revision<=revision)return;if(row.source===source){revision=row.revision;return}const before=latest.current();if(!before)return;const expected=hwpApplySharedLiveCue(before,row.cue);if(expected===before)return;send.current({type:"hwp-shared-live",cue:row.cue});revision=row.revision}catch(error){console.warn("HWP shared live read:",error?.code||error?.message)}finally{reading=false}}
- async function flush(){if(stopped||!signedIn()||writing||!pending)return;writing=true;const cue=pending;pending=null;try{const row=await auth.workspace({action:"live.set",source,cue});if(!stopped)revision=Math.max(revision,row.revision||0)}catch(error){if(!stopped){console.warn("HWP shared live write:",error?.code||error?.message);if(!pending)pending=cue;window.clearTimeout(retry);retry=window.setTimeout(flush,1500);return}}finally{writing=false}if(pending)void flush();else void read()}
- const local=event=>{if(stopped||!event.detail)return;pending=event.detail;void flush()};const wake=()=>{if(pending)void flush();else void read()};
- window.addEventListener("hwp-shared-live-local",local);window.addEventListener("online",wake);window.addEventListener("focus",wake);
- hwpCloudBoot().then(system=>{if(stopped)return;auth=system.auth;stopAuth=auth.observe(user=>{if(stopped)return;stopSignal();revision=0;if(!user){pending=null;return}if(auth.watchWorshipSignal)stopSignal=auth.watchWorshipSignal("shared-hwp-live",wake,()=>{});wake()});interval=window.setInterval(wake,1500)},error=>console.warn("HWP shared live unavailable",error?.message));
- return()=>{stopped=true;window.clearInterval(interval);window.clearTimeout(retry);stopAuth();stopSignal();window.removeEventListener("hwp-shared-live-local",local);window.removeEventListener("online",wake);window.removeEventListener("focus",wake)};
+ l.useEffect(()=>{
+  let stopped=false,auth=null,revision=0,signaled=-1,source=w(),pending=null,waitingCue=null,writing=false,reading=false,dirty=false,healthy=false,epoch=0,retry=null,stopAuth=()=>{},stopSignal=()=>{},fallback=null;
+  const signedIn=()=>!!auth?.firebaseAuth.currentUser;
+  const connected=()=>navigator.onLine!==false;
+  function applyWaiting(){
+   if(!waitingCue||writing||pending)return;
+   const before=latest.current();if(!before||hwpApplySharedLiveCue(before,waitingCue)===before)return;
+   const cue=waitingCue;waitingCue=null;send.current({type:"hwp-shared-live",cue});
+  }
+  function schedule(){
+   window.clearTimeout(fallback);
+   if(!stopped&&signedIn()&&connected()&&(!healthy||signaled>revision||dirty)){
+    fallback=window.setTimeout(()=>{if(pending)void flush();else void read()},1500);
+   }
+  }
+  async function read(){
+   if(stopped||!signedIn()||!connected()||reading||writing||pending)return;
+   reading=true;dirty=false;const generation=epoch;
+   try{
+    const row=await auth.workspace({action:"live.get"});
+    if(stopped||generation!==epoch||writing||pending||!row||row.revision<=revision)return;
+    revision=row.revision;waitingCue=row.source===source?null:row.cue;applyWaiting();
+   }catch(error){if(!stopped&&generation===epoch){dirty=true;console.warn("HWP shared live read:",error?.code||error?.message)}}
+   finally{reading=false;schedule()}
+  }
+  async function flush(){
+   if(stopped||!signedIn()||!connected()||writing||!pending)return;
+   writing=true;const cue=pending,generation=epoch;pending=null;
+   try{
+    const row=await auth.workspace({action:"live.set",source,cue});
+    if(!stopped&&generation===epoch){revision=Math.max(revision,row.revision||0);waitingCue=null}
+   }catch(error){
+    if(!stopped&&generation===epoch){
+     console.warn("HWP shared live write:",error?.code||error?.message);
+     if(!pending)pending=cue;
+     window.clearTimeout(retry);retry=window.setTimeout(flush,1500);
+    }
+    return;
+   }finally{writing=false;schedule()}
+   if(pending)void flush();else if(signaled>revision||dirty)void read();
+  }
+  const local=event=>{if(stopped||!event.detail)return;pending=event.detail;void flush()};
+  const wake=()=>{if(!healthy)dirty=true;if(pending)void flush();else if(dirty||signaled>revision)void read()};
+  const offline=()=>{healthy=false;schedule()};
+  window.addEventListener("hwp-shared-live-local",local);window.addEventListener("hwp-shared-workspace-loaded",applyWaiting);window.addEventListener("online",wake);window.addEventListener("offline",offline);window.addEventListener("focus",wake);
+  hwpCloudBoot().then(system=>{
+   if(stopped)return;
+   auth=system.auth;
+   stopAuth=auth.observe(user=>{
+    if(stopped)return;
+    const generation=++epoch;
+    stopSignal();window.clearTimeout(retry);window.clearTimeout(fallback);
+    revision=0;signaled=-1;healthy=false;dirty=false;waitingCue=null;
+    if(!user){pending=null;return}
+    if(auth.watchWorshipSignal)stopSignal=auth.watchWorshipSignal("shared-hwp-live",data=>{
+     if(stopped||generation!==epoch)return;
+     if(Number.isSafeInteger(data?.revision)&&data.revision>signaled)signaled=data.revision;
+     if(signaled>revision)void read();
+    },()=>{if(!stopped&&generation===epoch){healthy=false;wake();schedule()}},ok=>{if(!stopped&&generation===epoch){healthy=ok;schedule()}});
+    wake();schedule();
+   });
+  },error=>console.warn("HWP shared live unavailable",error?.message));
+  return()=>{stopped=true;window.clearTimeout(fallback);window.clearTimeout(retry);stopAuth();stopSignal();window.removeEventListener("hwp-shared-live-local",local);window.removeEventListener("hwp-shared-workspace-loaded",applyWaiting);window.removeEventListener("online",wake);window.removeEventListener("offline",offline);window.removeEventListener("focus",wake)};
  },[]);return null;
 }
-function HwpWorshipControlAgent({getLatest}){const {state}=N();return M.jsx(M.Fragment,{children:hwpWorshipReceiverServices(state).map(service=>M.jsx(HwpWorshipServiceAgent,{getLatest,serviceId:service.hwpScheduleId},service.hwpScheduleId))})}
+function HwpWorshipControlAgent({getLatest}){const {state}=N();
+ const selected=hwpWorshipReceiverService(state)?.hwpScheduleId,liveKey=JSON.stringify(hwpSharedLiveCue(state)),audience=state.live.audienceOn,stage=state.live.stageOn;
+ l.useEffect(()=>{window.dispatchEvent(new Event("hwp-worship-output-change"))},[selected,liveKey,audience,stage]);
+ return M.jsx(M.Fragment,{children:hwpWorshipReceiverServices(state).map(service=>M.jsx(HwpWorshipServiceAgent,{getLatest,serviceId:service.hwpScheduleId},service.hwpScheduleId))})}
 function HwpWorshipServiceAgent({getLatest,serviceId}){
  const {dispatch}=N(),latest=(0,l.useRef)(getLatest),send=(0,l.useRef)(dispatch);latest.current=getLatest;send.current=dispatch;
  (0,l.useEffect)(()=>{
   if(!serviceId)return;
-  let stopped=false,timer=null,owner=false,manifestKey="",previewKey="",sermonPreviewKey="",activeKey="",heartbeatAt=0,appliedCommand=null,auth=null,busy=false,queued=false,stopSignal=()=>{},stopAuth=()=>{},realtime=false,takeover=false;const receiverId=hwpWorshipReceiverId(serviceId);
+  let stopped=false,timer=null,owner=false,manifestKey="",previewKey="",sermonPreviewKey="",activeKey="",heartbeatAt=0,appliedCommand=null,auth=null,busy=false,queued=false,stopSignal=()=>{},stopAuth=()=>{},realtime=false,takeover=false,commandPending=false,disconnect=false;const heartbeatMs=24000,receiverId=hwpWorshipReceiverId(serviceId);
   const emit=(state,message="")=>{if(stopped)return;const detail={serviceId,state,message};window.hwpWorshipConnection=detail;window.hwpWorshipConnections={...window.hwpWorshipConnections,[serviceId]:detail};window.dispatchEvent(new CustomEvent("hwp-worship-connection",{detail}))};
   function current(){const state=latest.current();const service=state&&hwpWorshipReceiverService(state,serviceId);return service?.hwpScheduleId===serviceId?{state,service}:null}
   const call=(action,data={})=>auth.workspace({action,serviceId,receiverId,...data});
@@ -4937,34 +4995,40 @@ function HwpWorshipServiceAgent({getLatest,serviceId}){
    try{
     if(!auth){
      auth=(await hwpCloudBoot()).auth;if(stopped||!current())return;
-     stopAuth=auth.observe(user=>{if(stopped)return;owner=false;heartbeatAt=0;stopSignal();realtime=false;
+     stopAuth=auth.observe(user=>{if(stopped)return;owner=false;heartbeatAt=0;stopSignal();realtime=false;commandPending=false;
       if(!user){emit("signed-out","Sign in to Heaven’s Wake Production.");return}
-      if(auth.watchWorshipSignal)stopSignal=auth.watchWorshipSignal(serviceId,()=>{realtime=true;wake()},()=>{realtime=false;wake()});
+      if(auth.watchWorshipSignal)stopSignal=auth.watchWorshipSignal(serviceId,data=>{if(data?.commandId){commandPending=true;wake()}},()=>{realtime=false;wake()},ok=>{realtime=ok;wake()});
       wake();
      });
     }
-    if(!auth.firebaseAuth.currentUser){emit("signed-out","Sign in to Heaven’s Wake Production.");delay=4000;return}
+    if(!auth.firebaseAuth.currentUser){emit("signed-out","Sign in to Heaven’s Wake Production.");delay=15000;return}
+    if(navigator.onLine===false){disconnect=true;delay=15000;return}
+    if(disconnect){disconnect=false;owner=false}
     const {state,service}=current(),songs=hwpWorshipManifest(state,service),sermons=hwpSermonManifest(state,service),sermonActive=hwpSermonActive(state,service),manifest=JSON.stringify([songs,sermons]),previewSnapshot=hwpWorshipPreviewSnapshot(state,service,songs),sermonPreviewSnapshot=hwpWorshipPreviewSnapshot(state,service,sermons,"sermon"),active=hwpWorshipActive(state,service),audienceOn=!!state.live.audienceOn&&(state.live.hwpScheduleId||hwpWorshipReceiverService(state)?.hwpScheduleId)===serviceId,screenCapable=hwpWorshipReceiverService(state)?.hwpScheduleId===serviceId,stageOn=!!state.live.stageOn&&screenCapable,lookupActive=hwpLookupActive(state,service),activeSignature=JSON.stringify([active,sermonActive,audienceOn,stageOn,screenCapable,lookupActive]);const now=Date.now();
     let result;
-    if(!owner||manifest!==manifestKey||previewSnapshot!==previewKey||sermonPreviewSnapshot!==sermonPreviewKey||activeSignature!==activeKey||now-heartbeatAt>=12000){
+    const hadCommand=commandPending;
+    commandPending=false;
+    if(!owner||manifest!==manifestKey||previewSnapshot!==previewKey||sermonPreviewSnapshot!==sermonPreviewKey||activeSignature!==activeKey||now-heartbeatAt>=heartbeatMs){
      const payload={active,sermonActive,audienceOn,stageOn,screenCapable,takeover,lookupCapable:true,addLookupCapable:true,lookupActive};
      if(!owner||manifest!==manifestKey){payload.songs=songs;payload.sermons=sermons;}
      if(!owner||previewSnapshot!==previewKey)payload.previewSnapshot=previewSnapshot;
      if(!owner||sermonPreviewSnapshot!==sermonPreviewKey)payload.sermonPreviewSnapshot=sermonPreviewSnapshot;
      result=await call("worshipControlHeartbeat",payload);
      if(result.owner){heartbeatAt=now;manifestKey=manifest;previewKey=previewSnapshot;sermonPreviewKey=sermonPreviewSnapshot;activeKey=activeSignature;takeover=false}
-    }else result=await call("worshipControlPoll");
+    }else if(hadCommand||!realtime)result=await call("worshipControlPoll");
+    else{delay=Math.max(100,heartbeatMs-(now-heartbeatAt));return}
     if(stopped||!current())return;owner=!!result.owner;
     emit(owner?"connected":"busy",owner?"HWW can control songs for this published service.":"HWW is connected to the shared HWP service. Output is managed by the active production session.");
     if(owner&&result.command)await acknowledge(result.command);
-    delay=owner?(realtime?3000:1100):3500;
+    delay=owner?(realtime?Math.max(100,heartbeatMs-(Date.now()-heartbeatAt)):1100):15000;
    }catch(error){owner=false;heartbeatAt=0;delay=3000;emit("error",String(error?.message||error?.code||"Unable to connect to HWW"));console.warn("HWP worship control:",error?.code||error?.message||"unavailable")}
    finally{busy=false;if(!stopped&&current()){if(queued){queued=false;timer=window.setTimeout(run,100)}else timer=window.setTimeout(run,delay)}}
   }
   const reconnect=event=>{if(event.detail?.serviceId&&event.detail.serviceId!==serviceId)return;takeover=true;wake(true)},visible=()=>{if(document.visibilityState==="visible")wake()},online=()=>wake(true);
-  emit("connecting");window.addEventListener("hwp-worship-reconnect",reconnect);window.addEventListener("focus",visible);window.addEventListener("online",online);document.addEventListener("visibilitychange",visible);
+  const outputChanged=()=>wake();
+  emit("connecting");window.addEventListener("hwp-worship-output-change",outputChanged);window.addEventListener("hwp-worship-reconnect",reconnect);window.addEventListener("focus",visible);window.addEventListener("online",online);document.addEventListener("visibilitychange",visible);
   void run();
-  return()=>{stopped=true;window.clearTimeout(timer);stopSignal();stopAuth();window.removeEventListener("hwp-worship-reconnect",reconnect);window.removeEventListener("focus",visible);window.removeEventListener("online",online);document.removeEventListener("visibilitychange",visible);if(auth&&owner)void call("worshipControlRelease").catch(()=>{})};
+  return()=>{stopped=true;window.clearTimeout(timer);stopSignal();stopAuth();window.removeEventListener("hwp-worship-output-change",outputChanged);window.removeEventListener("hwp-worship-reconnect",reconnect);window.removeEventListener("focus",visible);window.removeEventListener("online",online);document.removeEventListener("visibilitychange",visible);if(auth&&owner)void call("worshipControlRelease").catch(()=>{})};
  },[serviceId]);
  return null;
 }
@@ -5143,6 +5207,7 @@ function HwpCloudAgent({getLatest}){
        window.hwpExpectedSharedDoc=JSON.stringify(next.doc);
        window.hwpHadStoredLibrary=true;
        dispatch({type:"import-library",doc:next.doc,history:"none"});
+       window.dispatchEvent(new Event("hwp-shared-workspace-loaded"));
       }finally{window.hwpPersistGuard=false}
       appliedRevision.current=remote.revision;
       signature.current=JSON.stringify([
@@ -5219,12 +5284,12 @@ function HwpCloudAgent({getLatest}){
     stopWorkspaceSignal=system.auth.watchWorkspaceSignal(revision=>{
      signalAvailable=true;
      if(Number.isSafeInteger(revision)&&revision>=0){signalRevision=Math.max(signalRevision,revision);refreshSignaledWorkspace()}
-    },()=>{signalAvailable=false});
+    },()=>{signalAvailable=false},ok=>{signalAvailable=ok});
     void load();
    });
-   // Firestore revision notifications refresh immediately. A bounded poll
-   // still catches offline recovery, denied signal reads and other changes.
-   pollId=window.setInterval(()=>{pollTicks++;if(authenticated&&!document.hidden&&(!signalAvailable||pollTicks%5===0))void load()},2000);
+   // Signals deliver ordinary edits. The slower safety pass also drives
+   // deferred service backfill, which can be queued without a new revision.
+   pollId=window.setInterval(()=>{pollTicks++;if(authenticated&&!document.hidden&&navigator.onLine!==false&&(!signalAvailable||pollTicks%30===0))void load()},2000);
   }).catch(error=>{
    bootBusy=false;
    if(!alive)return;
@@ -5919,7 +5984,7 @@ function hwpSlideHotkeys(state,presentation){
 }
 function HwpTeamMessages(){
  const [Chat,setChat]=(0,l.useState)(null),[transport,setTransport]=(0,l.useState)(null);
- (0,l.useEffect)(()=>{let alive=true;import('./sync-staging/heaven-wake-chat-ui.mjs?v=account-chat-v1').then(ui=>{if(alive)setChat(()=>ui.createChatControls({jsx:M.jsx,useState:l.useState,useEffect:l.useEffect,useRef:l.useRef}))}).catch(error=>console.warn('Messaging UI unavailable',error?.message));return()=>{alive=false}},[]);
+ (0,l.useEffect)(()=>{let alive=true;import('./sync-staging/heaven-wake-chat-ui.mjs?v=directory-on-demand-v2').then(ui=>{if(alive)setChat(()=>ui.createChatControls({jsx:M.jsx,useState:l.useState,useEffect:l.useEffect,useRef:l.useRef}))}).catch(error=>console.warn('Messaging UI unavailable',error?.message));return()=>{alive=false}},[]);
  (0,l.useEffect)(()=>{let alive=true,stop=()=>{};Promise.all([hwpCloudBoot(),import('https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js')]).then(([system,fn])=>{
  if(!alive)return;
  const auth=system.auth.firebaseAuth,call=fn.httpsCallable(fn.getFunctions(auth.app,'us-central1'),'heavenWakeMessages');
@@ -6185,7 +6250,7 @@ function HwpStickyHeader({language}){
 function HwpMobileCompanionGate({signOut}){
  const signOutRef=l.useRef(signOut);signOutRef.current=signOut;
  const [Component,setComponent]=l.useState(null),[failure,setFailure]=l.useState('');
- l.useEffect(()=>{let alive=true;import('./sync-staging/hwp-mobile-companion.mjs?v=23-side-brand').then(({createMobileCompanion})=>{
+ l.useEffect(()=>{let alive=true;import('./sync-staging/hwp-mobile-companion.mjs?v=idle-sync-v2-23-side-brand').then(({createMobileCompanion})=>{
   if(!alive)return;
   const companion=createMobileCompanion({
    h:hwpMixerNode,React:l,boot:hwpCloudBoot,visibleServices:hwpVisibleServices,sortServices:hwpSortServiceDropdown,startTimes:hwpServiceStartTimes,endTimes:hwpServiceEndTimes,useServiceRetirement:hwpUseSelectedServiceRetirement,orderSermonRows:hwpOrderPresenterSermonRows,withSermonHeaders:hwpWithTemporarySermonHeaders,cues:hwpServiceRowCues,
