@@ -12,6 +12,45 @@ export function isCompanionDevice(query, media) {
 export function visibleSchedules(doc, visibleServices) {
   return visibleServices(doc?.playlists || []).filter(s => s.hwpScheduleId && s.hwpSchedulePublished !== false);
 }
+// Only stop rapid reads after the server confirms it signals all mobile fields.
+export function startMobileStatusRefresh({request,subscribe,onStatus,onError,canRun,setTimer=setTimeout,clearTimer=clearTimeout}){
+ let alive=true,healthy=false,supported=false,busy=false,queued=false,timer,stop=()=>{},failures=0;
+ async function read(){
+  if(!alive||!canRun())return;
+  if(busy){queued=true;return}
+  busy=true;queued=false;
+  let nextDelay;
+  try{
+   const status=await request();if(!alive)return;
+   failures=0;onStatus(status);
+   // A receiver may close without releasing the lease. The relative server
+   // timestamps keep expiry correct even if this phone's clock is wrong.
+   if(status.online&&Number.isFinite(status.updatedAt)&&status.updatedAt>0&&Number.isFinite(status.serverTime)){
+    nextDelay=Math.max(250,status.updatedAt+90000-status.serverTime+150);
+   }else if(status.online){
+    // Older callables may not include timing metadata.
+    nextDelay=45000;
+   }
+  }catch(error){
+   if(!alive)return;failures++;onError(error);
+   nextDelay=Math.min(15000,1200*2**(failures-1));
+  }finally{
+   busy=false;
+   if(alive&&canRun()){
+    if(queued){queued=false;void read()}
+    else if(failures||!healthy||!supported||nextDelay!==undefined){
+     timer=setTimer(read,failures?nextDelay:healthy&&supported?nextDelay:1200);
+    }
+   }
+  }
+ }
+ function wake(){clearTimer(timer);if(alive&&canRun())void read()}
+ try{
+  if(subscribe)stop=subscribe(data=>{supported=data?.mobileStatusVersion===2;wake()},()=>{healthy=false;wake()},ok=>{if(healthy!==ok){healthy=ok;wake()}});
+ }catch{healthy=false}
+ wake();
+ return {wake,stop(){alive=false;clearTimer(timer);stop()}};
+}
 export function sameMobileStatus(a,b){if(!a||!b)return false;const keys=['serviceId','online','audienceOn','stageOn','screenCapable','lookupCapable','addLookupCapable','songs','active','lookupActive','command'];return keys.every(k=>JSON.stringify(a[k]??null)===JSON.stringify(b[k]??null))}
 export function sameCue(a,b) {
   return !!a && !!b && ['itemId','presentationId','slideId','cueIndex'].every(k => a[k] === b[k]);
@@ -117,29 +156,48 @@ export function createMobileCompanion({h,React,boot,visibleServices,sortServices
   useServiceRetirement(service,serviceId,status?.serviceId===sid&&!statusError?schedule.ends.get(sid):null,status?.serviceId===sid?status:null,()=>setRefresh(value=>value+1));
   const scheduleList=availableServices.map(service=>service.id).join("|");
   useEffect(()=>{
-   if(!doc||!request.current)return;
-   let alive=true,timer;
+   if(!doc||!request.current||!scheduleList)return;
+   let alive=true,timer,busy=false,queued=false,stopSignal=()=>{};
+   const visible=()=>alive&&!document.hidden&&navigator.onLine!==false;
    async function discover(){
+    if(!visible())return;
+    if(busy){queued=true;return}
+    busy=true;
     try{
-     if(!document.hidden){
-      const result=await request.current({action:'worshipControlMobileServices'});
-      if(!alive)return;
-      setSchedule({times:startTimes(result.services),ends:endTimes(result.services),now:Date.now()});
-      if(!serviceId){
-       const capable=(result.services||[]).filter(s=>s.online&&s.lookupCapable),best=capable.find(s=>s.audienceOn)||capable[0],match=availableServices.find(s=>s.hwpScheduleId===best?.id);
-       if(match)setServiceId(old=>old||match.id);
-      }
+     const result=await request.current({action:'worshipControlMobileServices'});
+     if(!alive)return;
+     setSchedule({times:startTimes(result.services),ends:endTimes(result.services),now:Date.now()});
+     if(!serviceId){
+      const capable=(result.services||[]).filter(s=>s.online&&s.lookupCapable),best=capable.find(s=>s.audienceOn)||capable[0],match=availableServices.find(s=>s.hwpScheduleId===best?.id);
+      if(match)setServiceId(old=>old||match.id);
      }
-    }catch{}finally{if(alive)timer=setTimeout(discover,serviceId?60000:5000)}
+    }catch{}finally{
+     busy=false;
+     if(visible()){if(queued){queued=false;void discover()}else timer=setTimeout(discover,serviceId?90000:5000)}
+    }
    }
-   void discover();return()=>{alive=false;clearTimeout(timer)};
+   function wake(){clearTimeout(timer);if(visible())void discover()}
+   // Availability changes wake the service chooser immediately. Keep a
+   // bounded retry for old servers, receiver expiry, and restricted accounts.
+   boot().then(({auth})=>{if(alive&&auth.watchWorshipRefreshSignal)stopSignal=auth.watchWorshipRefreshSignal('services',wake,()=>{})}).catch(()=>{});
+   document.addEventListener('visibilitychange',wake);window.addEventListener('online',wake);window.addEventListener('offline',wake);
+   wake();return()=>{alive=false;clearTimeout(timer);stopSignal();document.removeEventListener('visibilitychange',wake);window.removeEventListener('online',wake);window.removeEventListener('offline',wake)};
   },[!!doc,scheduleList,serviceId]);
-  useEffect(()=>{let alive=true,timer,busy=false;generation.current++;setStatus(null);setStatusError(false);setFeedback('');setCommand(null);lock.current=false;if(!sid)return;
-    const canPoll=()=>alive&&!document.hidden&&navigator.onLine!==false;
-    async function poll(){if(!canPoll()||busy)return;busy=true;try{let result;try{result=await request.current({action:'worshipControlMobileStatus',serviceId:sid})}catch(error){if(error?.code!=='functions/invalid-argument')throw error;result=await request.current({action:'worshipControlStatus',serviceId:sid})}if(alive){setStatus(old=>{const next={...result,serviceId:sid};return sameMobileStatus(old,next)?old:next});setStatusError(false)}}catch{if(alive){setStatusError(true)}}finally{busy=false;if(canPoll())timer=setTimeout(poll,1200)}}
-    function visibility(){clearTimeout(timer);if(canPoll())void poll()}
-    document.addEventListener('visibilitychange',visibility);window.addEventListener('online',visibility);window.addEventListener('offline',visibility);
-    void poll();return()=>{alive=false;clearTimeout(timer);document.removeEventListener('visibilitychange',visibility);window.removeEventListener('online',visibility);window.removeEventListener('offline',visibility)}
+  useEffect(()=>{generation.current++;setStatus(null);setStatusError(false);setFeedback('');setCommand(null);lock.current=false;if(!sid)return;
+   let alive=true,stopSubscription=()=>{};
+   const refresher=startMobileStatusRefresh({
+    canRun:()=>!document.hidden&&navigator.onLine!==false,
+    async request(){try{return await request.current({action:'worshipControlMobileStatus',serviceId:sid})}catch(error){if(error?.code!=='functions/invalid-argument')throw error;return request.current({action:'worshipControlStatus',serviceId:sid})}},
+    subscribe(change,fail,health){
+     boot().then(({auth})=>{if(alive&&auth.watchWorshipRefreshSignal)stopSubscription=auth.watchWorshipRefreshSignal('live-'+sid,change,fail,health)}).catch(error=>{if(alive)fail(error)});
+     return()=>stopSubscription();
+    },
+    onStatus(result){setStatus(old=>{const next={...result,serviceId:sid};return sameMobileStatus(old,next)?old:next});setStatusError(false)},
+    onError(){setStatusError(true)}
+   });
+   const wake=()=>refresher.wake();
+   document.addEventListener('visibilitychange',wake);window.addEventListener('online',wake);window.addEventListener('offline',wake);
+   return()=>{alive=false;refresher.stop();document.removeEventListener('visibilitychange',wake);window.removeEventListener('online',wake);window.removeEventListener('offline',wake)};
   },[sid]);
   useEffect(()=>{if(!command||command.serviceId!==sid)return;const feedback=commandFeedback(status,command);
    if(feedback){setFeedback(feedback==='applied'&&command.scope==='addLookup'?'addedToService':feedback);if(feedback==='applied'&&command.scope==='addLookup')setRefresh(v=>v+1);setCommand(null);lock.current=false}
