@@ -7,19 +7,67 @@ export function createChatControls({jsx:h,useState,useEffect,useRef,portal}){
  const names={hwp:"Heaven's Wake Production",hww:"Heaven's Wake Worship",hws:"Heaven's Wake Sermon"};
  const icon=kind=>h('svg',{viewBox:'0 0 24 24',width:24,height:24,fill:'none',stroke:'currentColor',strokeWidth:1.8,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true,children:h('path',{d:kind==='send'?'M22 2 9 15M22 2 15 22 9 15 2 9z':'M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l2-4a8.5 8.5 0 1 1 15-4.5ZM8 11h.01M12 11h.01M16 11h.01'})});
  return function ChatControls({app,transport,theme='light',lang='en'}){
-  const [directory,setDirectory]=useState(null),[open,setOpen]=useState(false),[peer,setPeer]=useState(null),[rows,setRows]=useState([]),[body,setBody]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[ready,setReady]=useState(false),[flash,setFlash]=useState(false);
-  const prevUnread=useRef(null),flashTimer=useRef(null),scroll=useRef(null),nearBottom=useRef(true),retry=useRef(null),peerRef=useRef(null),epoch=useRef(0);
-  const unread=directory?.unread||0,session=accountSession(app),title=label(lang,'Messages','Mensajes');
+  const [directory,setDirectory]=useState(null),[unread,setUnread]=useState(0),[open,setOpen]=useState(false),[peer,setPeer]=useState(null),[rows,setRows]=useState([]),[body,setBody]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[ready,setReady]=useState(false),[flash,setFlash]=useState(false);
+  const prevUnread=useRef(null),flashTimer=useRef(null),lastRenewed=useRef(0),syncBadge=useRef(null),scroll=useRef(null),nearBottom=useRef(true),retry=useRef(null),peerRef=useRef(null),epoch=useRef(0);
+  const session=accountSession(app),title=label(lang,'Messages','Mensajes');
   const request=data=>transport.request({app,session,...data}),fail=e=>setError(String(e?.message||e||'Messaging unavailable').replace(/^Firebase:\s*/,''));
-  useEffect(()=>{setDirectory(null);setRows([]);setPeer(null);peerRef.current=null;setOpen(false);setBody('');prevUnread.current=null;if(!transport)return;let alive=true,timer;
-   const poll=async()=>{try{const next=await request({action:'accountDirectory'});if(alive){setDirectory(next);setError('');if(next.unread>(prevUnread.current??0)){clearTimeout(flashTimer.current);setFlash(true);flashTimer.current=setTimeout(()=>setFlash(false),15000)}prevUnread.current=next.unread}}catch(e){if(alive)fail(e)}finally{if(alive)timer=setTimeout(poll,5000)}};void poll();
-   return()=>{alive=false;clearTimeout(timer);clearTimeout(flashTimer.current);epoch.current++};
-  },[transport,app]);
-  useEffect(()=>{if(!open||!peer||!transport)return;let alive=true,timer;const key={peerUid:peer.uid,peerApp:peer.app};
-   const poll=async()=>{try{const next=await request({action:'accountMessages',...key});if(!alive)return;const incoming=next.rows||[];setRows(incoming);setReady(true);setError('');
-    const ids=incoming.filter(m=>!m.own).map(m=>m.id),through=incoming.reduce((n,m)=>Math.max(n,m.createdAt||0),0);
-    if(ids.length)await request({action:'accountRead',...key,ids,through});
-   }catch(e){if(alive)fail(e)}finally{if(alive)timer=setTimeout(poll,2200)}};void poll();return()=>{alive=false;clearTimeout(timer)};
+  useEffect(()=>{setDirectory(null);setRows([]);setPeer(null);peerRef.current=null;setOpen(false);setBody('');prevUnread.current=null;lastRenewed.current=0;setUnread(0);return()=>{clearTimeout(flashTimer.current);epoch.current++}},[transport,app]);
+  useEffect(()=>{
+   if(!transport)return;
+   let alive=true,timer,inFlight=false,repeat=false;
+   const includePeople=open&&!peer;
+   const poll=async()=>{
+    clearTimeout(timer);
+    if(!alive||document.hidden)return;
+    if(inFlight){repeat=true;return}
+    inFlight=true;
+    const renewPresence=Date.now()-lastRenewed.current>=30000;
+    try{
+     const next=await request({action:includePeople?'accountDirectory':'accountStatus',renewPresence});
+     if(!alive)return;
+     if(renewPresence)lastRenewed.current=Date.now();
+     if(includePeople){setDirectory(next);setError('')}
+     const count=next.unread||0;
+     setUnread(count);
+     if(count>(prevUnread.current??0)&&!open){clearTimeout(flashTimer.current);setFlash(true);flashTimer.current=setTimeout(()=>setFlash(false),15000)}
+     prevUnread.current=count;
+    }catch(e){if(alive&&includePeople)fail(e)}
+    finally{inFlight=false;if(alive&&!document.hidden){timer=setTimeout(poll,repeat?0:30000);repeat=false}}
+   };
+   const wake=()=>{if(document.hidden)clearTimeout(timer);else void poll()};
+   syncBadge.current=wake;
+   document.addEventListener('visibilitychange',wake);window.addEventListener('online',wake);
+   void poll();
+   return()=>{alive=false;clearTimeout(timer);if(syncBadge.current===wake)syncBadge.current=null;document.removeEventListener('visibilitychange',wake);window.removeEventListener('online',wake)};
+  },[transport,app,open,peer]);
+  useEffect(()=>{
+   if(!open||!peer||!transport)return;
+   let alive=true,timer,inFlight=false,revision,seen=new Set();
+   const key={peerUid:peer.uid,peerApp:peer.app};
+   const poll=async()=>{
+    clearTimeout(timer);
+    if(!alive||document.hidden||inFlight)return;
+    inFlight=true;
+    try{
+     const next=await request({action:'accountMessages',...key,knownRevision:revision});
+     if(!alive)return;
+     const incoming=next.rows;
+     if(incoming){
+      setRows(incoming);
+      const ids=incoming.filter(m=>!m.own&&!m.read&&!seen.has(m.id)).map(m=>m.id),through=incoming.reduce((n,m)=>Math.max(n,m.createdAt||0),0);
+      if(ids.length){
+       await request({action:'accountRead',...key,ids,through});
+       if(!alive)return;
+       seen=new Set(incoming.map(m=>m.id));syncBadge.current?.();
+      }
+     }
+     revision=next.revision;setReady(true);setError('');
+    }catch(e){if(alive)fail(e)}
+    finally{inFlight=false;if(alive&&!document.hidden)timer=setTimeout(poll,3000)}
+   };
+   const wake=()=>{if(document.hidden)clearTimeout(timer);else void poll()};
+   document.addEventListener('visibilitychange',wake);window.addEventListener('online',wake);
+   void poll();return()=>{alive=false;clearTimeout(timer);document.removeEventListener('visibilitychange',wake);window.removeEventListener('online',wake)};
   },[open,peer,transport,app]);
   useEffect(()=>{if(open&&nearBottom.current&&scroll.current)scroll.current.scrollTop=scroll.current.scrollHeight},[open,rows]);
   const back=()=>{epoch.current++;peerRef.current=null;setPeer(null);setRows([]);setBody('');setError('');setReady(false);setBusy(false);retry.current=null};
