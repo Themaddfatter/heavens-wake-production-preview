@@ -44,12 +44,28 @@ export async function createHwpAuth({loadConfig,loadSdk,recovery=false}) {
  const workspace=sdk.httpsCallable(functions,'hwpWorkspace');
  const media=sdk.httpsCallable(functions,'hwpMedia');
  const songLibrary=sdk.httpsCallable(functions,'zionServiceSongs');
+ function listenSignal(id,onChange,onError,onHealth){
+  let alive=true,stop=()=>{},lastKey,health;
+  function setHealth(ok){if(ok!==health){health=ok;onHealth?.(ok)}}
+  import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js').then(fs=>{
+   if(!alive)return;
+   stop=fs.onSnapshot(fs.doc(fs.getFirestore(app),'sionProductionLive',id),{includeMetadataChanges:true},snap=>{
+    if(!alive)return;
+    setHealth(!snap.metadata.fromCache);
+    if(snap.metadata.fromCache)return;
+    const data=snap.exists()?snap.data():null,key=data?.revision??data?.commandId??null;
+    if(key===lastKey)return;
+    lastKey=key;onChange(data);
+   },fail);
+  }).catch(fail);
+  function fail(error){if(alive){setHealth(false);onError?.(error)}}
+  return()=>{alive=false;stop()};
+ }
  return {
   firebaseAuth:auth, firebaseStorage:storage, storageSdk:sdk,
   observe:callback=>sdk.onAuthStateChanged(auth,callback),
-  watchWorshipSignal(serviceId,onChange,onError){let alive=true,stop=()=>{};import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js').then(fs=>{if(alive)stop=fs.onSnapshot(fs.doc(fs.getFirestore(app),'sionProductionLive','hwp-worship-signal:'+serviceId),onChange,onError)}).catch(err=>{if(alive)onError(err)});return()=>{alive=false;stop()}},
-  // The signal contains only a workspace revision, never presentation contents.
-  watchWorkspaceSignal(onChange,onError){let alive=true,stop=()=>{};import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js').then(fs=>{if(alive)stop=fs.onSnapshot(fs.doc(fs.getFirestore(app),'sionProductionLive','hwp-workspace-signal'),{includeMetadataChanges:true},snap=>{if(alive&&!snap.metadata.fromCache)onChange(snap.exists()?snap.data()?.revision:null)},err=>{if(alive)onError(err)})}).catch(err=>{if(alive)onError(err)});return()=>{alive=false;stop()}},
+  watchWorshipSignal(serviceId,onChange,onError,onHealth){return listenSignal('hwp-worship-signal:'+serviceId,onChange,onError,onHealth)},
+  watchWorkspaceSignal(onChange,onError,onHealth){return listenSignal('hwp-workspace-signal',data=>onChange(data?.revision??null),onError,onHealth)},
   async signIn(email,password,staySignedIn=false){
    await configureHwpPersistence(auth,sdk,staySignedIn);
    return sdk.signInWithEmailAndPassword(auth,email.trim(),password);
