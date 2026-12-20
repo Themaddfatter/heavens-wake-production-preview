@@ -94,7 +94,7 @@ export function createMobileCompanion({h,React,boot,visibleServices,sortServices
      request.current=data=>system.auth.workspace(data);
      if(!watching&&typeof system.auth.watchWorkspaceSignal==='function'){
       watching=true;
-      stopSignal=system.auth.watchWorkspaceSignal(next=>{signalAvailable=true;if(Number.isSafeInteger(next)&&next>=0){signalRevision=Math.max(signalRevision,next);refreshSignaledWorkspace()}},()=>{signalAvailable=false});
+      stopSignal=system.auth.watchWorkspaceSignal(next=>{signalAvailable=true;if(Number.isSafeInteger(next)&&next>=0){signalRevision=Math.max(signalRevision,next);refreshSignaledWorkspace()}},()=>{signalAvailable=false},ok=>{signalAvailable=ok});
      }
      const result=await system.createController().inspect();
      if(!alive)return;
@@ -102,7 +102,7 @@ export function createMobileCompanion({h,React,boot,visibleServices,sortServices
      if(!hasWorkspace.current||revision.current!==result.revision){revision.current=result.revision;hasWorkspace.current=true;setDoc(result.workspace)}
      setError('');setSyncError(false);
     }catch(e){if(alive){if(!hasWorkspace.current)setError(e?.message||String(e));else setSyncError(true)}}
-    finally{working=false;if(alive){clearTimeout(timer);timer=setTimeout(pollLibrary,document.hidden?60000:signalAvailable?10000:2000)}}
+    finally{working=false;if(alive){clearTimeout(timer);timer=setTimeout(pollLibrary,document.hidden||signalAvailable?60000:2000)}}
    }
    void pollLibrary();
    return()=>{alive=false;clearTimeout(timer);clearTimeout(signalTimer);stopSignal()};
@@ -134,9 +134,12 @@ export function createMobileCompanion({h,React,boot,visibleServices,sortServices
    }
    void discover();return()=>{alive=false;clearTimeout(timer)};
   },[!!doc,scheduleList,serviceId]);
-  useEffect(()=>{let alive=true,timer;generation.current++;setStatus(null);setStatusError(false);setFeedback('');setCommand(null);lock.current=false;if(!sid)return;
-    async function poll(){try{let result;try{result=await request.current({action:'worshipControlMobileStatus',serviceId:sid})}catch(error){if(error?.code!=='functions/invalid-argument')throw error;result=await request.current({action:'worshipControlStatus',serviceId:sid})}if(alive){setStatus(old=>{const next={...result,serviceId:sid};return sameMobileStatus(old,next)?old:next});setStatusError(false)}}catch{if(alive){setStatusError(true)}}finally{if(alive)timer=setTimeout(poll,1200)}}
-    void poll();return()=>{alive=false;clearTimeout(timer)}
+  useEffect(()=>{let alive=true,timer,busy=false;generation.current++;setStatus(null);setStatusError(false);setFeedback('');setCommand(null);lock.current=false;if(!sid)return;
+    const canPoll=()=>alive&&!document.hidden&&navigator.onLine!==false;
+    async function poll(){if(!canPoll()||busy)return;busy=true;try{let result;try{result=await request.current({action:'worshipControlMobileStatus',serviceId:sid})}catch(error){if(error?.code!=='functions/invalid-argument')throw error;result=await request.current({action:'worshipControlStatus',serviceId:sid})}if(alive){setStatus(old=>{const next={...result,serviceId:sid};return sameMobileStatus(old,next)?old:next});setStatusError(false)}}catch{if(alive){setStatusError(true)}}finally{busy=false;if(canPoll())timer=setTimeout(poll,1200)}}
+    function visibility(){clearTimeout(timer);if(canPoll())void poll()}
+    document.addEventListener('visibilitychange',visibility);window.addEventListener('online',visibility);window.addEventListener('offline',visibility);
+    void poll();return()=>{alive=false;clearTimeout(timer);document.removeEventListener('visibilitychange',visibility);window.removeEventListener('online',visibility);window.removeEventListener('offline',visibility)}
   },[sid]);
   useEffect(()=>{if(!command||command.serviceId!==sid)return;const feedback=commandFeedback(status,command);
    if(feedback){setFeedback(feedback==='applied'&&command.scope==='addLookup'?'addedToService':feedback);if(feedback==='applied'&&command.scope==='addLookup')setRefresh(v=>v+1);setCommand(null);lock.current=false}
